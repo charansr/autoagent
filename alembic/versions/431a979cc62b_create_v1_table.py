@@ -18,8 +18,11 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-def upgrade() -> None:
-    pass
+def upgrade():
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector;")
+    op.create_table(
+        "listings"
+    )
 
 
 def downgrade() -> None:
