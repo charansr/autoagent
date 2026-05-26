@@ -1,8 +1,21 @@
+from contextlib import asynccontextmanager
+import os
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+import asyncpg
 
+load_dotenv()
+DATABASE_URL = os.environ["DATABASE_URL"]
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.pool = await asyncpg.create_pool(dsn=DATABASE_URL)
+    yield
+    await app.state.pool.close()
+
+app = FastAPI(lifespan=lifespan)
+
 
 class ListingPayload(BaseModel):
     title: str = Field(..., description="Full listing title, e.g. '2018 Honda Civic LX'")
