@@ -5,6 +5,8 @@ from fastapi import FastAPI, Request
 import asyncpg
 from app.routes.analyze import router as analyze_router
 from app.routes.onboard import router as onboard_router
+from app.routes.me import router as me_router
+
 
 load_dotenv()
 DATABASE_URL = os.environ["DATABASE_URL"]
@@ -20,6 +22,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 app.include_router(analyze_router)
 app.include_router(onboard_router)
+app.include_router(me_router)
 
 
 @app.get("/health")

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional
 import asyncpg
 
@@ -12,6 +13,7 @@ class UserRecord:
     monthly_mileage_est: Optional[int]
     api_calls_today: int
     api_calls_month: int
+    created_at: datetime
 
 
 class UserRepository:
@@ -35,6 +37,16 @@ class UserRepository:
                 RETURNING *
                 """,
                 email, zip_code, age_bracket, monthly_mileage_est,
+            )
+        if row is None:
+            return None
+        return UserRecord(**dict(row))
+    
+    async def get_by_user_id(self, user_id: str) -> Optional[UserRecord]:
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT * FROM users WHERE id = $1",
+                user_id
             )
         if row is None:
             return None
