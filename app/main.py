@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
 import os
+import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 import asyncpg
+from app.clients.nhtsa import NHTSAClient
 from app.routes.analyze import router as analyze_router
 from app.routes.onboard import router as onboard_router
 from app.routes.me import router as me_router
@@ -10,12 +12,18 @@ from app.routes.me import router as me_router
 
 load_dotenv()
 DATABASE_URL = os.environ["DATABASE_URL"]
+JWKS_URL = "https://rhlwrsncxvtbvkigxdrz.supabase.co/auth/v1/.well-known/jwks.json"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.pool = await asyncpg.create_pool(dsn=DATABASE_URL)
+    async with httpx.AsyncClient() as client:
+        response = await client.get(JWKS_URL)
+        app.state.jwks = response.json()
+    app.state.nhtsa = NHTSAClient()
     yield
+    await app.state.nhtsa.close()
     await app.state.pool.close()
 
 

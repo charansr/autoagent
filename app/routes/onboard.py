@@ -21,6 +21,7 @@ async def create_user_row(
     user_id: str = Depends(get_current_user_id),
 ):
     record = await repo.create(
+        user_id=user_id,
         email=user.email,
         zip_code=user.zip_code,
         age_bracket=user.age_bracket,
