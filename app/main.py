@@ -3,12 +3,19 @@ import os
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 import asyncpg
 from app.clients.nhtsa import NHTSAClient
 from app.services.llm import LLMService
 from app.routes.analyze import router as analyze_router
 from app.routes.onboard import router as onboard_router
 from app.routes.me import router as me_router
+
+# Limiter is created at module level so the route decorator in analyze.py
+# can import it. key_func=get_remote_address means the limit is per IP.
+limiter = Limiter(key_func=get_remote_address)
 
 
 load_dotenv()
@@ -30,6 +37,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(analyze_router)
 app.include_router(onboard_router)
 app.include_router(me_router)
