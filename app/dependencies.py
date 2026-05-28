@@ -2,12 +2,17 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from app.clients.nhtsa import NHTSAClient
+from app.services.llm import LLMService
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.user_repository import UserRepository
 
 
 def get_nhtsa_client(request: Request) -> NHTSAClient:
     return request.app.state.nhtsa
+
+
+def get_llm_service(request: Request) -> LLMService:
+    return request.app.state.llm
 
 
 def get_listing_repo(request: Request) -> ListingRepository:

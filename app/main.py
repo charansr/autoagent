@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 import asyncpg
 from app.clients.nhtsa import NHTSAClient
+from app.services.llm import LLMService
 from app.routes.analyze import router as analyze_router
 from app.routes.onboard import router as onboard_router
 from app.routes.me import router as me_router
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI):
         response = await client.get(JWKS_URL)
         app.state.jwks = response.json()
     app.state.nhtsa = NHTSAClient()
+    app.state.llm = LLMService()
     yield
     await app.state.nhtsa.close()
     await app.state.pool.close()
