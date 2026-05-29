@@ -136,7 +136,7 @@ class LLMService:
         )
 
         response = await self._client.beta.chat.completions.parse(
-            model="gpt-4o-mini",
+            model="gpt-5-nano",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": listing_text},

@@ -3,9 +3,9 @@ import os
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from app.limiter import limiter
 import asyncpg
 from app.clients.nhtsa import NHTSAClient
 from app.services.llm import LLMService
@@ -15,9 +15,6 @@ from app.routes.me import router as me_router
 
 # Limiter is created at module level so the route decorator in analyze.py
 # can import it. key_func=get_remote_address means the limit is per IP.
-limiter = Limiter(key_func=get_remote_address)
-
-
 load_dotenv()
 DATABASE_URL = os.environ["DATABASE_URL"]
 JWKS_URL = "https://rhlwrsncxvtbvkigxdrz.supabase.co/auth/v1/.well-known/jwks.json"

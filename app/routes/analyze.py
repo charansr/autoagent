@@ -12,7 +12,7 @@ from app.dependencies import (
     get_nhtsa_client,
     get_llm_service,
 )
-from app.main import limiter
+from app.limiter import limiter
 
 router = APIRouter()
 
@@ -57,7 +57,7 @@ async def analyze_listing(
         nhtsa.get_complaints(listing.make, listing.model, listing.year),
         nhtsa.get_recalls(listing.make, listing.model, listing.year),
         comps_repo.get_comps(listing.make, listing.model, listing.year),
-    )
+    )   
 
     # --- VIN decode (sequential, only if LLM found a VIN) ---
     # This runs AFTER gather because it depends on features.vin.
