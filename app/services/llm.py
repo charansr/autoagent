@@ -4,7 +4,9 @@ from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 from openai import AsyncOpenAI
 from langsmith.wrappers import wrap_openai
+from dotenv import load_dotenv
 
+load_dotenv()
 
 # ---------------------------------------------------------------------------
 # ExtractionResult — the Pydantic schema OpenAI must fill in.

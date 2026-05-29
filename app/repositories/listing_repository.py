@@ -5,11 +5,6 @@ import asyncpg
 
 @dataclass
 class ListingRecord:
-    """
-    A plain Python dataclass — the domain object.
-    No asyncpg imports, no SQL. Just data.
-    This is what the rest of your app works with.
-    """
     id: str
     url_hash: str
     platform: str
@@ -20,6 +15,9 @@ class ListingRecord:
     model: str
     mileage: int
     description: str
+    seller_info: Optional[str]
+    status: Optional[str]
+    scraped_at: Optional[object]
 
 class ListingRepository:
     """
