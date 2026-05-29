@@ -68,6 +68,8 @@ DEPRECIATION_RATE_DEFAULT_OLD    = 0.04    # years 11+
 
 
 def _depreciation_rate(vehicle_age: int) -> float:
+    if vehicle_age <= 0:
+        return DEPRECIATION_RATE[1]   # brand new (age 0) uses year-1 rate
     if vehicle_age in DEPRECIATION_RATE:
         return DEPRECIATION_RATE[vehicle_age]
     if vehicle_age <= 10:

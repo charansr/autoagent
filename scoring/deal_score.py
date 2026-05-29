@@ -125,8 +125,13 @@ def deal_score(
     if ymm_avg_mileage > 0 and ymm_avg_price > 0:
         mileage_ratio = listing_mileage / ymm_avg_mileage
         expected_price = ymm_avg_price * mileage_ratio
-        price_deviation = (expected_price - listing_price) / expected_price
-        mileage_sub = _clip(50 + (price_deviation * 200), 0, 100)
+        if expected_price == 0:
+            # listing_mileage=0 (brand new car) → expected_price=0.
+            # Can't compute deviation from zero — treat as maximum deal.
+            mileage_sub = 100.0
+        else:
+            price_deviation = (expected_price - listing_price) / expected_price
+            mileage_sub = _clip(50 + (price_deviation * 200), 0, 100)
     else:
         mileage_sub = 50.0  # no data → neutral
 
