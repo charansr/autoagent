@@ -1,20 +1,59 @@
 import asyncio
 import hashlib
+import statistics
+from typing import Optional
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from app.clients.nhtsa import NHTSAClient
 from app.services.llm import LLMService
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.scores_repository import ScoresRepository
 from app.dependencies import (
     get_listing_repo,
     get_market_comps_repo,
     get_nhtsa_client,
     get_llm_service,
+    get_scores_repo,
 )
 from app.limiter import limiter
+from scoring.deal_score import deal_score
+from scoring.risk_score import risk_score
+from scoring.cost import monthly_cost
 
 router = APIRouter()
+
+# ---------------------------------------------------------------------------
+# YMM average complaint counts — used to normalise the NHTSA complaint
+# sub-score in risk_score(). Popular models get thousands of complaints
+# purely from volume; normalising against the YMM average corrects for that.
+# v2 will compute this from real NHTSA data aggregated over time.
+# ---------------------------------------------------------------------------
+YMM_AVG_COMPLAINTS: dict[tuple[str, str], float] = {
+    ("Honda",     "Civic"):           45.0,
+    ("Toyota",    "Camry"):           60.0,
+    ("Ford",      "F-150"):          120.0,
+    ("Chevrolet", "Silverado 1500"):  90.0,
+    ("Honda",     "Accord"):          55.0,
+    ("Toyota",    "Corolla"):         40.0,
+    ("Nissan",    "Altima"):          70.0,
+    ("Chevrolet", "Corvette"):        25.0,
+}
+YMM_AVG_COMPLAINTS_DEFAULT = 50.0
+
+# EPA combined MPG by (make, model) — used for fuel cost estimate.
+# v2 will call fueleconomy.gov API keyed on VIN or YMM.
+EPA_MPG: dict[tuple[str, str], float] = {
+    ("Honda",     "Civic"):    32.0,
+    ("Toyota",    "Camry"):    32.0,
+    ("Ford",      "F-150"):    20.0,
+    ("Chevrolet", "Silverado 1500"): 18.0,
+    ("Honda",     "Accord"):   30.0,
+    ("Toyota",    "Corolla"):  34.0,
+    ("Nissan",    "Altima"):   28.0,
+    ("Chevrolet", "Corvette"): 19.0,
+}
+EPA_MPG_DEFAULT = 25.0
 
 
 class ListingPayload(BaseModel):
@@ -27,6 +66,9 @@ class ListingPayload(BaseModel):
     model: str = Field(..., description="Model name, e.g. 'Civic'")
     mileage: int = Field(..., ge=0, description="Odometer reading in miles")
     description: str = Field(..., description="Full listing description text")
+    days_on_market: int = Field(default=0, ge=0, description="Days since listing was posted")
+    user_monthly_miles: float = Field(default=1200.0, description="User's estimated monthly mileage")
+    user_age_bracket: Optional[str] = Field(default=None, description="User age bracket, e.g. '25-34'")
 
 
 @router.post("/api/v1/analyze")
@@ -36,32 +78,32 @@ async def analyze_listing(
     listing: ListingPayload,
     repo: ListingRepository = Depends(get_listing_repo),
     comps_repo: MarketCompsRepository = Depends(get_market_comps_repo),
+    scores_repo: ScoresRepository = Depends(get_scores_repo),
     nhtsa: NHTSAClient = Depends(get_nhtsa_client),
     llm: LLMService = Depends(get_llm_service),
 ):
     # --- Cache check ---
-    # Hash the URL to get a stable, fixed-length key.
-    # If this listing was already analyzed, return the stored result immediately.
+    # If this URL was already analyzed, look up the stored scores and return
+    # immediately — no LLM call, no NHTSA call, no scoring computation.
     url_hash = hashlib.sha256(listing.url.encode()).hexdigest()
     existing = await repo.get_by_url_hash(url_hash)
     if existing:
-        return {"cached": True, "listing_id": existing.id}
+        stored_scores = await scores_repo.get_by_listing_id(existing.id)
+        return {
+            "cached": True,
+            "listing_id": existing.id,
+            "scores": _format_scores(stored_scores),
+        }
 
     # --- Parallel I/O ---
-    # asyncio.gather fires all three coroutines at the same time and waits
-    # for all to finish. Total wall time ≈ slowest of the three, not the sum.
-    # LLM extraction (~500ms), NHTSA complaints (~200ms), NHTSA recalls (~200ms),
-    # and DB comps query (~50ms) run concurrently instead of sequentially (~950ms).
     features, complaints, vin_report, comps = await asyncio.gather(
         llm.extract_features(listing.description),
         nhtsa.get_complaints(listing.make, listing.model, listing.year),
         nhtsa.get_recalls(listing.make, listing.model, listing.year),
         comps_repo.get_comps(listing.make, listing.model, listing.year),
-    )   
+    )
 
-    # --- VIN decode (sequential, only if LLM found a VIN) ---
-    # This runs AFTER gather because it depends on features.vin.
-    # If no VIN was extracted, we skip the NHTSA vPIC call entirely.
+    # --- VIN decode (sequential — depends on features.vin) ---
     vehicle_specs = None
     if features.vin:
         vehicle_specs = await nhtsa.decode_vin(features.vin)
@@ -79,44 +121,111 @@ async def analyze_listing(
         description=listing.description,
     )
 
-    # --- Return raw data ---
-    # No scoring yet — Phase 1.4 checkpoint just needs raw data flowing end-to-end.
-    # The scoring engine (Deal Score, Risk Score, True Monthly Cost) comes next.
+    # --- Compute scores ---
+    # All three scoring functions are pure Python — no I/O, no LLM.
+    # They run synchronously in under 1ms total.
+    comp_prices = [float(c.price) for c in comps]
+    ymm_avg_price = statistics.mean(comp_prices) if comp_prices else 0.0
+    ymm_avg_mileage = statistics.mean(
+        [c.mileage_bucket for c in comps if c.mileage_bucket]
+    ) if comps else 0.0
+
+    deal = deal_score(
+        listing_price=listing.price,
+        local_comps=comp_prices,
+        national_comps=comp_prices,     # v1: no geo separation yet; same list for both
+        days_on_market=listing.days_on_market,
+        listing_mileage=listing.mileage,
+        ymm_avg_mileage=ymm_avg_mileage,
+        ymm_avg_price=ymm_avg_price,
+    )
+
+    ymm_avg_complaints = YMM_AVG_COMPLAINTS.get(
+        (listing.make, listing.model), YMM_AVG_COMPLAINTS_DEFAULT
+    )
+    risk = risk_score(
+        open_recall_count=vin_report.open_recall_count,
+        closed_recall_count=vin_report.closed_recall_count,
+        complaint_count=len(complaints),
+        ymm_avg_complaint_count=ymm_avg_complaints,
+        owner_count=features.owner_count,
+        owner_count_confidence=features.owner_count_confidence,
+        accident_mentioned=features.accident_mentioned,
+        accident_confidence=features.accident_confidence,
+    )
+
+    vehicle_class = vehicle_specs.vehicle_class if vehicle_specs else None
+    epa_mpg = EPA_MPG.get((listing.make, listing.model), EPA_MPG_DEFAULT)
+    cost = monthly_cost(
+        listing_price=listing.price,
+        epa_combined_mpg=epa_mpg,
+        vehicle_year=listing.year,
+        vehicle_class=vehicle_class,
+        make=listing.make,
+        model=listing.model,
+        user_monthly_miles=listing.user_monthly_miles,
+        user_age_bracket=listing.user_age_bracket,
+    )
+
+    # --- Persist scores ---
+    # score_components_json stores all sub-scores so the explain endpoint
+    # can generate a narrative without re-running the scoring engine.
+    # It also lets us audit scoring decisions after the fact.
+    score_components = {
+        "deal": {
+            "score": deal.score,
+            "low_confidence": deal.low_confidence,
+            "local_sub": deal.local_sub,
+            "national_sub": deal.national_sub,
+            "dom_sub": deal.dom_sub,
+            "mileage_sub": deal.mileage_sub,
+        },
+        "risk": {
+            "score": risk.score,
+            "recall_sub": risk.recall_sub,
+            "complaint_sub": risk.complaint_sub,
+            "owner_sub": risk.owner_sub,
+            "accident_sub": risk.accident_sub,
+            "rag_sub": risk.rag_sub,
+            "excluded": risk.excluded,
+        },
+        "cost": {
+            "total": cost.total,
+            "loan_payment": cost.loan_payment,
+            "fuel_cost": cost.fuel_cost,
+            "insurance_monthly": cost.insurance_monthly,
+            "maintenance_monthly": cost.maintenance_monthly,
+            "depreciation_monthly": cost.depreciation_monthly,
+        },
+        "inputs": {
+            "comp_count": len(comps),
+            "open_recall_count": vin_report.open_recall_count,
+            "complaint_count": len(complaints),
+            "vin_decoded": vehicle_specs is not None and vehicle_specs.decoded,
+        },
+    }
+
+    score_record = await scores_repo.create(
+        listing_id=record.id,
+        deal_score=deal.score,
+        risk_score=risk.score,
+        monthly_cost=cost.total,
+        score_components_json=score_components,
+    )
+
     return {
         "cached": False,
         "listing_id": record.id,
-        "extracted": {
-            "vin": features.vin,
-            "owner_count": features.owner_count,
-            "owner_count_confidence": features.owner_count_confidence,
-            "accident_mentioned": features.accident_mentioned,
-            "accident_confidence": features.accident_confidence,
-            "year": features.year,
-            "make": features.make,
-            "model": features.model,
-        },
-        "vehicle_specs": (
-            {
-                "year": vehicle_specs.year,
-                "make": vehicle_specs.make,
-                "model": vehicle_specs.model,
-                "trim": vehicle_specs.trim,
-                "engine": vehicle_specs.engine,
-                "transmission": vehicle_specs.transmission,
-                "vehicle_class": vehicle_specs.vehicle_class,
-                "decoded": vehicle_specs.decoded,
-            }
-            if vehicle_specs
-            else None
-        ),
-        "nhtsa": {
-            "open_recall_count": vin_report.open_recall_count,
-            "closed_recall_count": vin_report.closed_recall_count,
-            "complaint_count": len(complaints),
-            "data_available": vin_report.data_available,
-        },
-        "market_comps": {
-            "count": len(comps),
-            "prices": [c.price for c in comps],
-        },
+        "scores": _format_scores(score_record),
+        "score_components": score_components,
+    }
+
+
+def _format_scores(score_record) -> dict:
+    if score_record is None:
+        return {"deal_score": None, "risk_score": None, "monthly_cost": None}
+    return {
+        "deal_score": score_record.deal_score,
+        "risk_score": score_record.risk_score,
+        "monthly_cost": score_record.monthly_cost,
     }

@@ -5,6 +5,7 @@ from app.clients.nhtsa import NHTSAClient
 from app.services.llm import LLMService
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.scores_repository import ScoresRepository
 from app.repositories.user_repository import UserRepository
 
 
@@ -26,6 +27,10 @@ def get_user_repo(request: Request) -> UserRepository:
 
 def get_market_comps_repo(request: Request) -> MarketCompsRepository:
     return MarketCompsRepository(request.app.state.pool)
+
+
+def get_scores_repo(request: Request) -> ScoresRepository:
+    return ScoresRepository(request.app.state.pool)
 
 
 def get_current_user_id(
