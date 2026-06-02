@@ -155,3 +155,65 @@ class LLMService:
         # a blank result rather than crashing so /analyze degrades gracefully.
         parsed = response.choices[0].message.parsed
         return parsed if parsed is not None else ExtractionResult()
+
+    async def generate_explanation(self, score_components: dict) -> dict:
+        # Unlike extract_features, this is a free-text generation task —
+        # we want a natural language narrative, not a structured schema.
+        # So we use a regular chat completion (not .parse()) and return
+        # the text directly. The response is stored as JSON with one key
+        # per score so the UI can display each section independently.
+        deal = score_components.get("deal", {})
+        risk = score_components.get("risk", {})
+        cost = score_components.get("cost", {})
+        inputs = score_components.get("inputs", {})
+
+        system_prompt = (
+            "You are AutoAgent, an AI car-buying assistant. "
+            "Explain a used car's scores to a first-time buyer in plain English. "
+            "Be specific — reference the actual numbers. Be concise — 2-3 sentences per section. "
+            "Do not use bullet points. Do not use headers. Write in a friendly, direct tone."
+        )
+
+        user_prompt = f"""Explain the following scores for a used car listing:
+
+Deal Score: {deal.get('score')} / 100
+- Local price percentile sub-score: {round(deal.get('local_sub', 0))}
+- National price percentile sub-score: {round(deal.get('national_sub', 0))}
+- Days on market sub-score: {round(deal.get('dom_sub', 0))}
+- Mileage-adjusted price sub-score: {round(deal.get('mileage_sub', 0))}
+- Low confidence (few comps): {deal.get('low_confidence')}
+
+Risk Score: {risk.get('score')} / 100
+- Recall sub-score: {risk.get('recall_sub')}
+- Complaint sub-score: {risk.get('complaint_sub')}
+- Owner count sub-score: {risk.get('owner_sub')}
+- Accident signal sub-score: {risk.get('accident_sub')}
+- Excluded sub-scores: {risk.get('excluded')}
+
+True Monthly Cost: ${cost.get('total')}
+- Loan payment: ${cost.get('loan_payment')}
+- Fuel: ${cost.get('fuel_cost')}
+- Insurance estimate: ${cost.get('insurance_monthly')}
+- Maintenance estimate: ${cost.get('maintenance_monthly')}
+- Depreciation: ${cost.get('depreciation_monthly')}
+
+Data context: {inputs.get('comp_count')} comparable listings found, \
+{inputs.get('open_recall_count')} open recalls, \
+{inputs.get('complaint_count')} NHTSA complaints, \
+VIN decoded: {inputs.get('vin_decoded')}.
+
+Write three short paragraphs: one explaining the Deal Score, one explaining the Risk Score, \
+one explaining the True Monthly Cost breakdown."""
+
+        response = await self._client.chat.completions.create(
+            model="gpt-5-nano",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            max_tokens=400,
+            temperature=0.4,
+        )
+
+        narrative = response.choices[0].message.content or ""
+        return {"narrative": narrative}

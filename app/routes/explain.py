@@ -1,0 +1,50 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from app.repositories.scores_repository import ScoresRepository
+from app.services.llm import LLMService
+from app.dependencies import get_scores_repo, get_llm_service
+
+router = APIRouter()
+
+
+@router.post("/api/v1/listings/{listing_id}/explain")
+async def explain_listing(
+    listing_id: str,
+    scores_repo: ScoresRepository = Depends(get_scores_repo),
+    llm: LLMService = Depends(get_llm_service),
+):
+    # --- Fetch the score record ---
+    # The score row must exist before we can explain it.
+    # If it doesn't, the caller hasn't run /analyze yet.
+    score_record = await scores_repo.get_by_listing_id(listing_id)
+    if score_record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No scores found for this listing. Run /api/v1/analyze first.",
+        )
+
+    # --- Cache check ---
+    # explain_json is populated the first time this endpoint is called.
+    # On subsequent calls for the same listing_id we return the cached
+    # narrative immediately — no LLM call, no cost.
+    # This is the same DB-as-cache pattern as /analyze, but for LLM output
+    # specifically. A narrative explanation never changes for a given set of
+    # scores, so there's no reason to regenerate it.
+    if score_record.explain_json is not None:
+        return {"cached": True, "explanation": score_record.explain_json}
+
+    # --- Generate explanation ---
+    # score_components_json holds all sub-scores from when /analyze ran.
+    # We pass it directly to the LLM — no re-scoring, no re-fetching.
+    if not score_record.score_components_json:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Score components missing — cannot generate explanation.",
+        )
+
+    explanation = await llm.generate_explanation(score_record.score_components_json)
+
+    # --- Persist and return ---
+    # Write the narrative back to the scores row so future calls are free.
+    await scores_repo.update_explain_json(listing_id, explanation)
+
+    return {"cached": False, "explanation": explanation}

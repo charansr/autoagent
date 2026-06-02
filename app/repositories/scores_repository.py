@@ -12,6 +12,7 @@ class ScoreRecord:
     risk_score: Optional[float]
     monthly_cost: Optional[float]
     score_components_json: Optional[dict]
+    explain_json: Optional[dict] = None
 
 
 class ScoresRepository:
@@ -49,11 +50,20 @@ class ScoresRepository:
             score_components_json=json.loads(row["score_components_json"]) if row["score_components_json"] else None,
         )
 
+    async def update_explain_json(self, listing_id: str, explain_json: dict) -> None:
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE scores SET explain_json = $1 WHERE listing_id = $2",
+                json.dumps(explain_json),
+                listing_id,
+            )
+
     async def get_by_listing_id(self, listing_id: str) -> Optional[ScoreRecord]:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 """
-                SELECT id, listing_id, deal_score, risk_score, monthly_cost, score_components_json
+                SELECT id, listing_id, deal_score, risk_score, monthly_cost,
+                       score_components_json, explain_json
                 FROM scores
                 WHERE listing_id = $1
                 """,
@@ -68,4 +78,5 @@ class ScoresRepository:
             risk_score=float(row["risk_score"]) if row["risk_score"] is not None else None,
             monthly_cost=float(row["monthly_cost"]) if row["monthly_cost"] is not None else None,
             score_components_json=json.loads(row["score_components_json"]) if row["score_components_json"] else None,
+            explain_json=json.loads(row["explain_json"]) if row["explain_json"] else None,
         )

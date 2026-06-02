@@ -122,16 +122,11 @@ def deal_score(
     #   25% below expected: 50 + 0.25*200 = 100 (great deal).
     #   25% above expected: 50 - 0.25*200 = 0 (overpriced for mileage).
     # -----------------------------------------------------------------------
-    if ymm_avg_mileage > 0 and ymm_avg_price > 0:
-        mileage_ratio = listing_mileage / ymm_avg_mileage
-        expected_price = ymm_avg_price * mileage_ratio
-        if expected_price == 0:
-            # listing_mileage=0 (brand new car) → expected_price=0.
-            # Can't compute deviation from zero — treat as maximum deal.
-            mileage_sub = 100.0
-        else:
-            price_deviation = (expected_price - listing_price) / expected_price
-            mileage_sub = _clip(50 + (price_deviation * 200), 0, 100)
+    # Fewer miles than YMM average = better condition → sub > 50.
+    # More miles = more worn → sub < 50. At 0 miles, delta_ratio=1 → sub=100.
+    if ymm_avg_mileage > 0:
+        mileage_delta_ratio = (ymm_avg_mileage - listing_mileage) / ymm_avg_mileage
+        mileage_sub = _clip(50 + mileage_delta_ratio * 50, 0, 100)
     else:
         mileage_sub = 50.0  # no data → neutral
 
