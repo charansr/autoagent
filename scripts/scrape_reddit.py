@@ -19,8 +19,13 @@ SUBREDDITS = ["MechanicAdvice", "whatcarshouldibuy"]
 BASE_URL = "https://arctic-shift.photon-reddit.com/api"
 OUT_PATH = Path("data/raw_reddit.jsonl")
 POSTS_PER_BATCH = 100
-MIN_SCORE = 5           # skip low-upvote / spam posts
-MAX_BATCHES_PER_SUB = 10  # 10 × 100 = 1 000 posts max per subreddit
+MIN_SCORE = 2           # score=0 means net-downvoted (spam/off-topic) — skip those
+MAX_BATCHES_PER_SUB = 20  # 20 × 100 = 2 000 posts scanned per subreddit
+
+# Start 12 months back so posts have had time to accumulate votes.
+# Paginates further into the past from there.
+_now = datetime.now(tz=timezone.utc)
+START_BEFORE = int((_now.replace(year=_now.year - 1)).timestamp())
 
 # Sorted longest-first so "mercedes-benz" matches before "mercedes"
 COMMON_MAKES = sorted({
@@ -81,7 +86,7 @@ def scrape() -> None:
     with OUT_PATH.open("w") as f:
         for sub in SUBREDDITS:
             print(f"\nScraping r/{sub}...")
-            before: int | None = None
+            before: int | None = START_BEFORE
 
             for batch_num in range(MAX_BATCHES_PER_SUB):
                 posts = fetch_posts(sub, before=before)
