@@ -1,0 +1,220 @@
+"""
+Embeds all chunks from data/chunks_nhtsa.jsonl and data/chunks_reddit.jsonl
+using text-embedding-3-small, then stores them in the Supabase embeddings table.
+
+Run:
+    source .venv/bin/activate
+    python scripts/embed_chunks.py
+
+Idempotent: checks which sources are already fully indexed and skips them.
+Re-run safely after a crash — only unindexed chunks will be processed.
+
+System design concepts illustrated here:
+  - Batching: 100 chunks/API call (vs. 111k individual calls)
+  - Bounded concurrency: asyncio.Semaphore(10) keeps 10 parallel API calls
+    in-flight without overloading the rate limiter
+  - Super-batch pattern: process 1000 chunks at a time to bound memory use
+    (111k × 1536 floats × 4 bytes = 678 MB if loaded all at once)
+  - Vector insert: pgvector accepts "[x1,x2,...]" string cast with ::vector(1536)
+"""
+import asyncio
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import asyncpg
+from dotenv import load_dotenv
+from openai import AsyncOpenAI
+
+load_dotenv()
+
+# ---------------------------------------------------------------------------
+# Config
+# ---------------------------------------------------------------------------
+CHUNK_FILES = [
+    Path("data/chunks_nhtsa.jsonl"),
+    Path("data/chunks_reddit.jsonl"),
+]
+
+EMBED_MODEL    = "text-embedding-3-small"   # 1536 dims, $0.02/1M tokens
+BATCH_SIZE     = 100    # chunks per OpenAI API call (max 2048 allowed)
+SUPER_BATCH    = 1000   # chunks per DB flush round — bounds memory to ~6 MB/round
+MAX_CONCURRENT = 10     # simultaneous OpenAI calls (rate limit: 1M TPM)
+COST_PER_1M    = 0.02   # USD
+
+INSERT_SQL = """
+    INSERT INTO embeddings
+        (content, embedding, source, make, model, year_min, year_max, tags)
+    VALUES
+        ($1, $2::vector(1536), $3, $4, $5, $6, $7, $8)
+"""
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def load_chunks(paths: list[Path]) -> list[dict]:
+    chunks = []
+    for path in paths:
+        if not path.exists():
+            print(f"  SKIP (file not found): {path}")
+            continue
+        count = 0
+        for line in path.read_text().splitlines():
+            if line.strip():
+                chunks.append(json.loads(line))
+                count += 1
+        print(f"  Loaded {count:>7,} chunks from {path.name}")
+    return chunks
+
+
+async def already_indexed(pool: asyncpg.Pool, source: str) -> int:
+    """Return how many rows already exist for this source."""
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT count(*) FROM embeddings WHERE source = $1", source
+        )
+    return row[0]
+
+
+async def embed_one_batch(
+    client: AsyncOpenAI,
+    semaphore: asyncio.Semaphore,
+    texts: list[str],
+) -> list[list[float]]:
+    # Step 2+3: one API call, rate-limited by the shared semaphore.
+    # The semaphore is the only thing preventing us from firing all 1113
+    # batches simultaneously — without it, we'd get a 429 rate-limit error.
+    async with semaphore:
+        resp = await client.embeddings.create(model=EMBED_MODEL, input=texts)
+        return [e.embedding for e in resp.data]
+
+
+async def embed_super_batch(
+    client: AsyncOpenAI,
+    semaphore: asyncio.Semaphore,
+    chunks: list[dict],
+) -> list[list[float]]:
+    # Step 4: split 1000 chunks into 10 sub-batches of 100, embed concurrently.
+    sub_batches = [chunks[i : i + BATCH_SIZE] for i in range(0, len(chunks), BATCH_SIZE)]
+    tasks = [
+        embed_one_batch(client, semaphore, [c["content"] for c in sb])
+        for sb in sub_batches
+    ]
+    results = await asyncio.gather(*tasks)
+    # Flatten: [[emb, emb, ...], [emb, emb, ...], ...] → [emb, emb, ...]
+    embeddings: list[list[float]] = []
+    for emb_list in results:
+        embeddings.extend(emb_list)
+    return embeddings
+
+
+async def insert_batch(
+    pool: asyncpg.Pool,
+    chunks: list[dict],
+    embeddings: list[list[float]],
+) -> None:
+    # Step 5: convert each float list to the "[x1,x2,...]" string pgvector expects.
+    # json.dumps is C-implemented and ~10× faster than str() for large lists.
+    rows = [
+        (
+            chunk["content"],
+            json.dumps(embedding),          # becomes ::vector(1536) in SQL
+            chunk.get("source"),
+            chunk.get("make"),
+            chunk.get("model"),
+            chunk.get("year_min"),
+            chunk.get("year_max"),
+            chunk.get("tags") or [],        # asyncpg serialises Python list → text[]
+        )
+        for chunk, embedding in zip(chunks, embeddings)
+    ]
+    async with pool.acquire() as conn:
+        await conn.executemany(INSERT_SQL, rows)
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+async def main() -> None:
+    print("Loading chunks...")
+    all_chunks = load_chunks(CHUNK_FILES)
+    print(f"  Total: {len(all_chunks):,} chunks\n")
+
+    # Cost estimate — shown before any API calls are made.
+    # Using average measured token length from sampling (~140 tokens/chunk).
+    est_tokens = len(all_chunks) * 140
+    est_cost   = est_tokens / 1_000_000 * COST_PER_1M
+    est_min    = len(all_chunks) / (10 * 100 / 0.3) / 60   # rough time estimate
+    print(f"Estimated cost:    ${est_cost:.3f}  ({est_tokens/1_000_000:.1f}M tokens)")
+    print(f"Estimated runtime: ~{est_min:.0f} minutes at {MAX_CONCURRENT} concurrent calls")
+    print()
+
+    # Step 6 — idempotency check: count already-indexed rows per source.
+    db_url = os.getenv("DATABASE_URL")
+    pool   = await asyncpg.create_pool(db_url)
+
+    sources = list({c.get("source") for c in all_chunks if c.get("source")})
+    print("Checking existing index state...")
+    to_embed: list[dict] = []
+    for source in sorted(sources):
+        source_chunks = [c for c in all_chunks if c.get("source") == source]
+        already        = await already_indexed(pool, source)
+        if already >= len(source_chunks):
+            print(f"  {source}: already indexed ({already:,} rows) — skipping")
+        else:
+            skipped = already
+            new_chunks = source_chunks[skipped:]   # resume from where we left off
+            print(f"  {source}: {already:,}/{len(source_chunks):,} indexed — will embed {len(new_chunks):,}")
+            to_embed.extend(new_chunks)
+
+    if not to_embed:
+        print("\nAll sources already fully indexed. Nothing to do.")
+        await pool.close()
+        return
+
+    print(f"\nEmbedding {len(to_embed):,} chunks...")
+    if "--yes" not in sys.argv:
+        input("Press Enter to start (Ctrl+C to abort)... ")
+    print()
+
+    client    = AsyncOpenAI()
+    semaphore = asyncio.Semaphore(MAX_CONCURRENT)
+
+    total  = len(to_embed)
+    done   = 0
+    t0     = time.perf_counter()
+
+    for i in range(0, total, SUPER_BATCH):
+        super_batch = to_embed[i : i + SUPER_BATCH]
+
+        # Embed concurrently (10 API calls in parallel)
+        embeddings = await embed_super_batch(client, semaphore, super_batch)
+
+        # Write to DB
+        await insert_batch(pool, super_batch, embeddings)
+
+        done    += len(super_batch)
+        elapsed  = time.perf_counter() - t0
+        rate     = done / elapsed if elapsed > 0 else 0
+        eta_s    = (total - done) / rate if rate > 0 else 0
+
+        print(
+            f"  {done:>7,}/{total:,}  "
+            f"({100*done//total:>2}%)  "
+            f"{rate:>5.0f} chunks/s  "
+            f"ETA {eta_s/60:.1f}m"
+        )
+
+    elapsed_total = time.perf_counter() - t0
+    actual_cost   = done * 140 / 1_000_000 * COST_PER_1M
+    print(f"\nDone. {done:,} chunks indexed in {elapsed_total/60:.1f}m  (~${actual_cost:.3f})")
+    await pool.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
