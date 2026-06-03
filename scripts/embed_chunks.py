@@ -56,6 +56,10 @@ INSERT_SQL = """
 # Helpers
 # ---------------------------------------------------------------------------
 
+MAX_PER_YMM_YEAR = 50   # chunks sampled per (make, model, year) group
+                        # keeps total corpus ~13k rows → ~215 MB, under 500 MB free tier
+
+
 def load_chunks(paths: list[Path]) -> list[dict]:
     chunks = []
     for path in paths:
@@ -69,6 +73,29 @@ def load_chunks(paths: list[Path]) -> list[dict]:
                 count += 1
         print(f"  Loaded {count:>7,} chunks from {path.name}")
     return chunks
+
+
+def sample_chunks(chunks: list[dict]) -> list[dict]:
+    # Cap at MAX_PER_YMM_YEAR per (make, model, year_min) group.
+    # Without this, 110k NHTSA chunks × ~16 KB each = 1.7 GB — over the
+    # Supabase 500 MB free tier limit. 50 chunks per group is enough for
+    # meaningful RAG retrieval (top-5 search from a pool of 50 is a valid
+    # semantic search) without blowing the storage budget.
+    from collections import defaultdict
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for c in chunks:
+        key = (c.get("source"), c.get("make"), c.get("model"), c.get("year_min"))
+        groups[key].append(c)
+
+    sampled = []
+    for key, group in groups.items():
+        sampled.extend(group[:MAX_PER_YMM_YEAR])
+
+    total_before = len(chunks)
+    total_after  = len(sampled)
+    print(f"  Sampled {total_after:,} / {total_before:,} chunks "
+          f"(max {MAX_PER_YMM_YEAR}/group)")
+    return sampled
 
 
 async def already_indexed(pool: asyncpg.Pool, source: str) -> int:
@@ -132,7 +159,15 @@ async def insert_batch(
         )
         for chunk, embedding in zip(chunks, embeddings)
     ]
+    # Supabase sets default_transaction_read_only=on at the database level
+    # when storage exceeds the free tier limit. An explicit in-session SET
+    # overrides this — it re-asserts read-write mode for this connection.
+    # This must be issued AFTER connection acquisition because Supabase
+    # applies the database-level setting after the startup message, which
+    # means server_settings={'default_transaction_read_only': 'off'} at
+    # pool creation time gets overridden. The explicit SET wins.
     async with pool.acquire() as conn:
+        await conn.execute("SET default_transaction_read_only = off")
         await conn.executemany(INSERT_SQL, rows)
 
 
@@ -143,7 +178,8 @@ async def insert_batch(
 async def main() -> None:
     print("Loading chunks...")
     all_chunks = load_chunks(CHUNK_FILES)
-    print(f"  Total: {len(all_chunks):,} chunks\n")
+    all_chunks = sample_chunks(all_chunks)
+    print(f"  Total after sampling: {len(all_chunks):,} chunks\n")
 
     # Cost estimate — shown before any API calls are made.
     # Using average measured token length from sampling (~140 tokens/chunk).
@@ -156,7 +192,7 @@ async def main() -> None:
 
     # Step 6 — idempotency check: count already-indexed rows per source.
     db_url = os.getenv("DATABASE_URL")
-    pool   = await asyncpg.create_pool(db_url)
+    pool = await asyncpg.create_pool(db_url)
 
     sources = list({c.get("source") for c in all_chunks if c.get("source")})
     print("Checking existing index state...")

@@ -3,6 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 from app.clients.nhtsa import NHTSAClient
 from app.services.llm import LLMService
+from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.scores_repository import ScoresRepository
@@ -31,6 +32,10 @@ def get_market_comps_repo(request: Request) -> MarketCompsRepository:
 
 def get_scores_repo(request: Request) -> ScoresRepository:
     return ScoresRepository(request.app.state.pool)
+
+
+def get_embedding_repo(request: Request) -> EmbeddingRepository:
+    return EmbeddingRepository(request.app.state.pool)
 
 
 def get_current_user_id(
