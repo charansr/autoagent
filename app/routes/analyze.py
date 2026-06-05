@@ -9,12 +9,14 @@ from app.services.llm import LLMService
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.scores_repository import ScoresRepository
+from app.repositories.embedding_repository import EmbeddingRepository
 from app.dependencies import (
     get_listing_repo,
     get_market_comps_repo,
     get_nhtsa_client,
     get_llm_service,
     get_scores_repo,
+    get_embedding_repo,
 )
 from app.limiter import limiter
 from scoring.deal_score import deal_score
@@ -81,6 +83,7 @@ async def analyze_listing(
     scores_repo: ScoresRepository = Depends(get_scores_repo),
     nhtsa: NHTSAClient = Depends(get_nhtsa_client),
     llm: LLMService = Depends(get_llm_service),
+    embedding_repo: EmbeddingRepository = Depends(get_embedding_repo),
 ):
     # --- Cache check ---
     # If this URL was already analyzed, look up the stored scores and return
@@ -96,12 +99,38 @@ async def analyze_listing(
         }
 
     # --- Parallel I/O ---
-    features, complaints, vin_report, comps = await asyncio.gather(
+    # llm.embed() runs alongside the NHTSA calls and market comps fetch —
+    # all five are independent, so they fan out simultaneously.
+    # The query text front-loads YMM ("2019 Honda Civic reliability…") because
+    # NHTSA chunks also start with YMM, which dramatically improves cosine
+    # similarity vs a generic query like "transmission failure".
+    features, complaints, vin_report, comps, query_embedding = await asyncio.gather(
         llm.extract_features(listing.description),
         nhtsa.get_complaints(listing.make, listing.model, listing.year),
         nhtsa.get_recalls(listing.make, listing.model, listing.year),
         comps_repo.get_comps(listing.make, listing.model, listing.year),
+        llm.embed(
+            f"{listing.year} {listing.make} {listing.model} reliability problems issues"
+        ),
     )
+
+    # --- RAG reliability lookup (sequential — depends on query_embedding) ---
+    # EmbeddingRepository.search() applies a metadata pre-filter (make/model/year)
+    # before the vector scan, so we never surface complaints about a different car.
+    # If the top chunk's similarity is below 0.75, search() returns [] — meaning
+    # the corpus has no reliable data for this YMM. In that case rag_reliability_score
+    # stays None and risk_score() redistributes its 25% weight to the other sub-scores.
+    rag_chunks = await embedding_repo.search(
+        make=listing.make,
+        model=listing.model,
+        year=listing.year,
+        query_embedding=query_embedding,
+    )
+    rag_reliability_score: Optional[float] = None
+    if rag_chunks:
+        rag_reliability_score = await llm.score_reliability(
+            rag_chunks, listing.make, listing.model, listing.year
+        )
 
     # --- VIN decode (sequential — depends on features.vin) ---
     vehicle_specs = None
@@ -152,6 +181,7 @@ async def analyze_listing(
         owner_count_confidence=features.owner_count_confidence,
         accident_mentioned=features.accident_mentioned,
         accident_confidence=features.accident_confidence,
+        rag_reliability_score=rag_reliability_score,
     )
 
     vehicle_class = vehicle_specs.vehicle_class if vehicle_specs else None

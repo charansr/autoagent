@@ -3,6 +3,12 @@ from dataclasses import dataclass, field
 from typing import Optional
 import asyncpg
 
+# Minimum cosine similarity for a retrieval result to be considered reliable.
+# Below this threshold the top chunk is too semantically distant — the corpus
+# has no meaningful data for this YMM query. The caller treats an empty
+# return value as rag_reliability_score=None and redistributes its weight.
+SIMILARITY_THRESHOLD = 0.75
+
 
 @dataclass
 class EmbeddingChunk:
@@ -27,6 +33,7 @@ class EmbeddingRepository:
         year: int,
         query_embedding: list[float],
         limit: int = 5,
+        min_similarity: float = SIMILARITY_THRESHOLD,
     ) -> list[EmbeddingChunk]:
         # Serialize the query vector the same way we serialise stored vectors:
         # a JSON array string cast to ::vector(1536) in SQL.
@@ -82,7 +89,7 @@ class EmbeddingRepository:
                 query_vec, make, model, year, limit,
             )
 
-        return [
+        chunks = [
             EmbeddingChunk(
                 content=row["content"],
                 source=row["source"],
@@ -95,3 +102,12 @@ class EmbeddingRepository:
             )
             for row in rows
         ]
+
+        # Threshold gate: if the best chunk doesn't clear min_similarity,
+        # the corpus has nothing reliable for this query. Return [] so the
+        # caller can set rag_reliability_score=None and redistribute weight.
+        # We check only chunks[0] because results are sorted best-first —
+        # if the top result fails, every subsequent one will too.
+        if not chunks or chunks[0].similarity < min_similarity:
+            return []
+        return chunks

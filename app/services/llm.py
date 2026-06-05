@@ -106,6 +106,31 @@ class ExtractionResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# ReliabilityAssessment — structured output for the RAG reliability scorer.
+#
+# The LLM reads the top-5 complaint/review chunks retrieved from pgvector
+# and returns a single 0-100 score. Using structured output (not free text)
+# means we always get a number we can feed directly into risk_score() without
+# extra parsing or validation logic.
+#
+# 100 = excellent: no significant issues found in the corpus
+#   0 = severe: systemic, safety-critical complaints
+# ---------------------------------------------------------------------------
+
+class ReliabilityAssessment(BaseModel):
+    reliability_score: float = Field(
+        ge=0.0,
+        le=100.0,
+        description=(
+            "Overall reliability score from 0 to 100 based on the complaint/review "
+            "excerpts. 100 = excellent reliability, isolated minor issues only. "
+            "0 = severe systemic problems, safety-critical failures. "
+            "Weight safety issues (brakes, steering, fire) more heavily than cosmetic ones."
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
 # LLMService — owns all LLM calls in the app.
 #
 # Stored on app.state.llm (wired in main.py lifespan), injected into routes
@@ -217,3 +242,58 @@ one explaining the True Monthly Cost breakdown."""
 
         narrative = response.choices[0].message.content or ""
         return {"narrative": narrative}
+
+    async def embed(self, text: str) -> list[float]:
+        # text-embedding-3-small produces 1536-dim vectors — same model used
+        # to embed the corpus in embed_chunks.py. Using the same model is
+        # mandatory: query and document vectors must live in the same space
+        # for cosine similarity to be meaningful.
+        response = await self._client.embeddings.create(
+            model="text-embedding-3-small",
+            input=[text],
+        )
+        return response.data[0].embedding
+
+    async def score_reliability(
+        self,
+        chunks: list,   # list[EmbeddingChunk] — typed as list to avoid circular import
+        make: str,
+        model: str,
+        year: int,
+    ) -> float:
+        # Build a numbered excerpt block so the LLM can reference specific chunks.
+        # Including source and similarity helps the model weight NHTSA complaints
+        # (authoritative) vs Reddit posts (anecdotal) differently.
+        excerpts = "\n\n".join(
+            f"[{i + 1}] (source: {c.source}, similarity: {c.similarity:.2f})\n{c.content}"
+            for i, c in enumerate(chunks)
+        )
+
+        system_prompt = (
+            "You are a vehicle reliability analyst. "
+            "Given complaint and review excerpts for a specific vehicle, "
+            "rate overall reliability from 0 to 100. "
+            "100 = excellent, no significant issues. "
+            "0 = severe systemic failures. "
+            "Weight safety-critical issues (brakes, steering, fire, engine stall) "
+            "more heavily than cosmetic or convenience complaints."
+        )
+
+        user_prompt = (
+            f"Rate the reliability of a {year} {make} {model} "
+            f"based on these {len(chunks)} excerpts:\n\n{excerpts}"
+        )
+
+        response = await self._client.beta.chat.completions.parse(
+            model="gpt-5-nano",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            response_format=ReliabilityAssessment,
+        )
+
+        parsed = response.choices[0].message.parsed
+        # Fallback to neutral 50 rather than crashing — a failed reliability
+        # assessment is better treated as "no signal" than as an error.
+        return parsed.reliability_score if parsed is not None else 50.0
