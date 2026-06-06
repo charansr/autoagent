@@ -1,0 +1,142 @@
+[
+  {
+    "question": "What engine problems have been reported for the 2019 Honda Civic?",
+    "reference": "The 2019 Honda Civic has received NHTSA complaints about engine stalling, oil consumption, and the engine shutting off unexpectedly while driving. Some owners report that the vehicle loses power without warning, which poses a safety risk on highways.",
+    "make": "Honda",
+    "model": "Civic",
+    "year": 2019
+  },
+  {
+    "question": "Are there transmission issues with the 2017 Honda Civic?",
+    "reference": "The 2017 Honda Civic has complaints related to the CVT or automatic transmission hesitating, jerking, or shuddering during acceleration. Owners describe delayed engagement when pulling away from stops and rough downshifts.",
+    "make": "Honda",
+    "model": "Civic",
+    "year": 2017
+  },
+  {
+    "question": "What are common complaints about the 2017 Honda CR-V?",
+    "reference": "A widely reported defect on the 2017 Honda CR-V is gasoline contaminating the engine oil. In cold climates, fuel can enter the crankcase through the direct-injection system, causing the oil level to rise and engine lubrication to degrade. Owners also report a strong gasoline smell from the cabin.",
+    "make": "Honda",
+    "model": "CR-V",
+    "year": 2017
+  },
+  {
+    "question": "What transmission problems are reported for the 2018 Honda Accord?",
+    "reference": "The 2018 Honda Accord has complaints about transmission shudder and vibration at highway speeds, particularly with the 10-speed automatic. Owners describe a distinct shake or judder when the torque converter locks up, often during steady cruising between 40 and 70 mph.",
+    "make": "Honda",
+    "model": "Accord",
+    "year": 2018
+  },
+  {
+    "question": "Is the 2018 Toyota Camry reliable? What complaints exist?",
+    "reference": "The 2018 Toyota Camry has complaints about the 8-speed automatic transmission hesitating and lurching during low-speed maneuvers. Some owners report unexpected acceleration events and difficulty with smooth stops. Engine-related complaints are comparatively rare, reflecting the Camry's generally strong reliability record.",
+    "make": "Toyota",
+    "model": "Camry",
+    "year": 2018
+  },
+  {
+    "question": "What problems are reported for the 2020 Toyota Corolla?",
+    "reference": "The 2020 Toyota Corolla has NHTSA complaints about the automatic transmission hesitating or being unresponsive at low speeds. Some owners report issues with the forward collision warning system triggering false alerts, and a small number of complaints reference unusual engine noises at startup.",
+    "make": "Toyota",
+    "model": "Corolla",
+    "year": 2020
+  },
+  {
+    "question": "Are there any reliability concerns with the 2019 Toyota RAV4?",
+    "reference": "The 2019 Toyota RAV4 has complaints about the new 8-speed automatic transmission hunting between gears and downshifting harshly. A number of owners also report issues with the radar cruise control and lane departure systems malfunctioning. Overall complaint volume is low relative to segment peers.",
+    "make": "Toyota",
+    "model": "RAV4",
+    "year": 2019
+  },
+  {
+    "question": "What CVT problems have been reported for the 2019 Nissan Altima?",
+    "reference": "The 2019 Nissan Altima has significant NHTSA complaint volume related to CVT failure, shuddering, and overheating. Owners describe the transmission slipping, jerking during acceleration, and in some cases the vehicle losing drive entirely. CVT failures are reported as early as 40,000 miles.",
+    "make": "Nissan",
+    "model": "Altima",
+    "year": 2019
+  },
+  {
+    "question": "What transmission issues are reported for the 2017 Nissan Altima?",
+    "reference": "The 2017 Nissan Altima has numerous complaints about the CVT jerking, hesitating on acceleration, and stalling. Owners report the transmission going into a fail-safe or limp mode, requiring expensive dealer repairs. The CVT whine and shudder are consistent patterns across multiple complaint reports.",
+    "make": "Nissan",
+    "model": "Altima",
+    "year": 2017
+  },
+  {
+    "question": "Are there engine failure issues with the 2017 Nissan Rogue?",
+    "reference": "The 2017 Nissan Rogue has NHTSA complaints about CVT failures and engine stalling. Owners report the vehicle shutting down without warning, transmission overheating warnings, and the CVT jerking at highway speeds. A number of complaints mention the repair cost exceeded $3,000.",
+    "make": "Nissan",
+    "model": "Rogue",
+    "year": 2017
+  },
+  {
+    "question": "What engine problems has the 2019 Hyundai Elantra been reported to have?",
+    "reference": "The 2019 Hyundai Elantra has NHTSA complaints about engine stalling and sudden loss of power. Some reports describe the engine seizing or failing prematurely, which Hyundai acknowledged in connection with manufacturing defects in the Gamma 1.4T and Nu 2.0L engines. Knocking noises before engine failure are a recurring pattern.",
+    "make": "Hyundai",
+    "model": "Elantra",
+    "year": 2019
+  },
+  {
+    "question": "What are the known issues with the 2019 Hyundai Sonata?",
+    "reference": "The 2019 Hyundai Sonata has NHTSA complaints about engine failure, stalling, and loss of power while driving. Some complaints reference sudden engine seizure without prior warning, tied to manufacturing debris in the engine block. Brake-related complaints and electrical issues appear in a smaller number of reports.",
+    "make": "Hyundai",
+    "model": "Sonata",
+    "year": 2019
+  },
+  {
+    "question": "Are there engine concerns for the 2019 Kia Forte?",
+    "reference": "The 2019 Kia Forte has NHTSA complaints about engine stalling at highway speeds and engine knocking. Reports describe metal shavings in the oil and premature engine wear. These issues are connected to manufacturing contamination problems in Kia's Gamma engine family, similar to issues reported across other Kia and Hyundai models.",
+    "make": "Kia",
+    "model": "Forte",
+    "year": 2019
+  },
+  {
+    "question": "What issues does the 2018 Chevrolet Equinox have?",
+    "reference": "The 2018 Chevrolet Equinox has NHTSA complaints about the 1.5L turbocharged engine consuming excessive oil and the engine stalling. Owners report oil life dropping rapidly between changes and the vehicle requiring oil top-offs far more frequently than expected. Some complaints reference engine fires linked to oil consumption and leaks.",
+    "make": "Chevrolet",
+    "model": "Equinox",
+    "year": 2018
+  },
+  {
+    "question": "What are common transmission problems reported for the 2016 Chevrolet Malibu?",
+    "reference": "The 2016 Chevrolet Malibu has NHTSA complaints about transmission shuddering, harsh shifting, and the vehicle lurching at low speeds. Owners describe abrupt gear changes from the 6-speed automatic and difficulty engaging drive from a stop. Some complaints reference the transmission going into limp mode.",
+    "make": "Chevrolet",
+    "model": "Malibu",
+    "year": 2016
+  },
+  {
+    "question": "What engine problems have been reported for the 2017 Ford Escape?",
+    "reference": "The 2017 Ford Escape 1.5L EcoBoost has NHTSA complaints about coolant leaking into the engine, engine stalling, and overheating. A recall was issued related to the engine cylinder head cracking and allowing coolant into the combustion chamber, which could cause a no-start condition or engine fire.",
+    "make": "Ford",
+    "model": "Escape",
+    "year": 2017
+  },
+  {
+    "question": "Are there safety issues reported for the 2016 Ford Explorer?",
+    "reference": "The 2016 Ford Explorer has significant NHTSA complaint volume regarding exhaust fumes and carbon monoxide entering the cabin through the HVAC system. Owners report headaches, nausea, and loss of consciousness. Ford issued a Technical Service Bulletin and later a recall addressing cracks in the exhaust system that allowed fumes to enter through the rear door seals.",
+    "make": "Ford",
+    "model": "Explorer",
+    "year": 2016
+  },
+  {
+    "question": "What reliability issues has the 2018 Subaru Outback been reported to have?",
+    "reference": "The 2018 Subaru Outback has NHTSA complaints about CVT vibration and shuddering, particularly at highway speeds. Owners also report the EyeSight driver assistance system malfunctioning in certain lighting conditions, and a small number of complaints reference excessive oil consumption in the 2.5L boxer engine.",
+    "make": "Subaru",
+    "model": "Outback",
+    "year": 2018
+  },
+  {
+    "question": "What complaints exist for the 2018 Jeep Grand Cherokee?",
+    "reference": "The 2018 Jeep Grand Cherokee has NHTSA complaints about transmission shuddering and delayed engagement, particularly with the 8-speed automatic. Electrical complaints include infotainment system freezing and the shifter not correctly registering park. Some owners report inadvertent vehicle rollaway linked to the electronic shifter design.",
+    "make": "Jeep",
+    "model": "Grand Cherokee",
+    "year": 2018
+  },
+  {
+    "question": "What problems have been reported for the 2017 Volkswagen Jetta?",
+    "reference": "The 2017 Volkswagen Jetta has NHTSA complaints about the automatic transmission hesitating and jerking during low-speed acceleration. Electrical system failures, including the battery draining unexpectedly and the infotainment unit resetting, appear in multiple reports. Some owners report issues with the braking system, including longer-than-expected stopping distances.",
+    "make": "Volkswagen",
+    "model": "Jetta",
+    "year": 2017
+  }
+]
