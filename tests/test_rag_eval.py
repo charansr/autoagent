@@ -141,7 +141,7 @@ async def _run_rag_eval() -> dict:
 
     dataset = EvaluationDataset(samples=samples)
 
-    # RAGAS uses gpt-4o-mini to judge relevance and coverage.
+    # RAGAS uses gpt-5-nano to judge relevance and coverage.
     # llm_factory is the 0.4.x API for wiring a provider LLM into RAGAS metrics.
     # Each metric gets the LLM injected at construction time so RAGAS can call
     # it when judging whether a retrieved chunk is relevant (ContextPrecision)
@@ -153,7 +153,7 @@ async def _run_rag_eval() -> dict:
     from ragas.llms import llm_factory
 
     ragas_llm = llm_factory(
-        "gpt-4o-mini",
+        "gpt-5-nano",
         client=OpenAI(api_key=os.environ["OPENAI_API_KEY"]),
     )
 

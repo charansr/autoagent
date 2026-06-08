@@ -119,7 +119,7 @@ def upgrade() -> None:
         sa.Column("monthly_cost", sa.Numeric(10, 2)),
         sa.Column("score_components_json", JSONB),
         sa.Column("explain_json", JSONB),
-        sa.Column("model_used", sa.Text()),                      # e.g. 'gpt-4o-mini'
+        sa.Column("model_used", sa.Text()),                      # e.g. 'gpt-5-nano'
         sa.Column("scored_at", sa.TIMESTAMP(timezone=True), server_default=sa.text("now()"), nullable=False),
     )
     op.create_index("ix_scores_listing_id", "scores", ["listing_id"])
@@ -222,7 +222,7 @@ def upgrade() -> None:
         sa.Column("id", sa.UUID(), primary_key=True, server_default=sa.text("gen_random_uuid()")),
         sa.Column("user_id", sa.UUID(), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
         sa.Column("endpoint", sa.Text()),                        # '/api/v1/analyze'
-        sa.Column("model", sa.Text()),                           # 'gpt-4o-mini'
+        sa.Column("model", sa.Text()),                           # 'gpt-5-nano'
         sa.Column("prompt_tokens", sa.Integer()),
         sa.Column("completion_tokens", sa.Integer()),
         sa.Column("cost_usd", sa.Numeric(10, 6)),                # 6 decimal places — costs are tiny

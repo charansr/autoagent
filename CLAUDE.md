@@ -27,7 +27,7 @@ I follow a code-first learning loop: DO THIS (build) → LEARN JUST ENOUGH (read
 - **Database**: Supabase Postgres via asyncpg + repository pattern (no ORM). pgvector for RAG embeddings. Alembic in raw-SQL mode for migrations.
 - **Auth**: Supabase Auth (GoTrue) issues JWTs. FastAPI validates. RLS enforces row-level access.
 - **Eval harness**: RAGAS metrics + pytest golden set + LangSmith tracing. CI gates block regressions.
-- **Cost control**: $5/day LLM circuit breaker. GPT-4o-mini for structured tasks, GPT-4o only for copilot.
+- **Cost control**: $5/day LLM circuit breaker. gpt-5-nano for structured tasks, gpt-5-nano only for copilot.
 
 ## Scope
 
