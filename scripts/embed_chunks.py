@@ -76,12 +76,16 @@ def load_chunks(paths: list[Path]) -> list[dict]:
 
 
 def sample_chunks(chunks: list[dict]) -> list[dict]:
-    # Cap at MAX_PER_YMM_YEAR per (make, model, year_min) group.
-    # Without this, 110k NHTSA chunks × ~16 KB each = 1.7 GB — over the
-    # Supabase 500 MB free tier limit. 50 chunks per group is enough for
-    # meaningful RAG retrieval (top-5 search from a pool of 50 is a valid
-    # semantic search) without blowing the storage budget.
+    # Cap at MAX_PER_YMM_YEAR per (make, model, year_min) group, spread evenly
+    # across complaint tags so every failure category gets representation.
+    #
+    # Without tag-diverse sampling, "first 50" produces badly skewed corpora:
+    # e.g. 2017 Honda Civic gets 32 STEERING chunks and 0 POWER TRAIN chunks,
+    # so transmission questions always miss in RAG despite the data existing.
+    # Tag-diverse sampling gives each complaint category a fair slice of the 50.
     from collections import defaultdict
+    import math
+
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for c in chunks:
         key = (c.get("source"), c.get("make"), c.get("model"), c.get("year_min"))
@@ -89,12 +93,26 @@ def sample_chunks(chunks: list[dict]) -> list[dict]:
 
     sampled = []
     for key, group in groups.items():
-        sampled.extend(group[:MAX_PER_YMM_YEAR])
+        # Sub-group by primary tag (first tag in the list, or "UNKNOWN").
+        tag_groups: dict[str, list[dict]] = defaultdict(list)
+        for c in group:
+            primary_tag = (c.get("tags") or ["UNKNOWN"])[0]
+            tag_groups[primary_tag].append(c)
+
+        # Take ceil(MAX / n_tags) from each tag so the total stays ≤ MAX.
+        n_tags = len(tag_groups)
+        per_tag = math.ceil(MAX_PER_YMM_YEAR / n_tags)
+
+        group_sample: list[dict] = []
+        for tag_chunks in tag_groups.values():
+            group_sample.extend(tag_chunks[:per_tag])
+
+        sampled.extend(group_sample[:MAX_PER_YMM_YEAR])
 
     total_before = len(chunks)
     total_after  = len(sampled)
     print(f"  Sampled {total_after:,} / {total_before:,} chunks "
-          f"(max {MAX_PER_YMM_YEAR}/group)")
+          f"(max {MAX_PER_YMM_YEAR}/group, tag-diverse)")
     return sampled
 
 

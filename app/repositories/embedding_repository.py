@@ -7,7 +7,7 @@ import asyncpg
 # Below this threshold the top chunk is too semantically distant — the corpus
 # has no meaningful data for this YMM query. The caller treats an empty
 # return value as rag_reliability_score=None and redistributes its weight.
-SIMILARITY_THRESHOLD = 0.75
+SIMILARITY_THRESHOLD = 0.60
 
 
 @dataclass

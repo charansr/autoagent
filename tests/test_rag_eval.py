@@ -99,13 +99,12 @@ async def _run_rag_eval() -> dict:
     questions_with_results = 0
 
     for case in golden:
-        query_text = (
-            f"{case['year']} {case['make']} {case['model']} "
-            f"reliability problems issues"
-        )
-        # Embed using the same model as corpus ingestion (text-embedding-3-small).
-        # Using a different model here would make cosine similarity meaningless.
-        query_embedding = await llm_service.embed(query_text)
+        # Embed the actual question, not a generic YMM query.
+        # Production embeds whatever the user asks; using the same question here
+        # keeps the test faithful to real retrieval behavior and dramatically
+        # improves recall — "What CVT problems does the 2019 Altima have?"
+        # matches POWER TRAIN chunks far better than "reliability problems issues".
+        query_embedding = await llm_service.embed(case["question"])
 
         chunks = await embedding_repo.search(
             make=case["make"],
@@ -141,7 +140,7 @@ async def _run_rag_eval() -> dict:
 
     dataset = EvaluationDataset(samples=samples)
 
-    # RAGAS uses gpt-5-nano to judge relevance and coverage.
+    # RAGAS uses gpt-4.1-nano to judge relevance and coverage.
     # llm_factory is the 0.4.x API for wiring a provider LLM into RAGAS metrics.
     # Each metric gets the LLM injected at construction time so RAGAS can call
     # it when judging whether a retrieved chunk is relevant (ContextPrecision)
@@ -149,20 +148,31 @@ async def _run_rag_eval() -> dict:
     # wrap_openai in LLMService already traces to LangSmith via LANGCHAIN_TRACING_V2;
     # passing experiment_name here creates a named eval run in LangSmith for
     # trend tracking across CI runs.
+    #
+    # gpt-4.1-nano (not gpt-5-nano) is required here: RAGAS uses instructor
+    # internally which imposes a low max_tokens ceiling. gpt-5-nano's reasoning
+    # step burns the entire budget before outputting JSON. gpt-4.1-nano has no
+    # reasoning step and works correctly with instructor's structured output.
     from openai import OpenAI
     from ragas.llms import llm_factory
+    from ragas.run_config import RunConfig
 
     ragas_llm = llm_factory(
-        "gpt-5-nano",
+        "gpt-4.1-nano",
         client=OpenAI(api_key=os.environ["OPENAI_API_KEY"]),
     )
 
+    # max_workers=16: RAGAS fires up to 16 LLM scoring calls concurrently.
+    # The test still takes 2-5 minutes — that's the floor for LLM-as-judge on
+    # 20 questions. Each metric decomposes references into statements and calls
+    # the LLM once per statement; ~160 LLM calls is unavoidable.
     eval_result = evaluate(
         dataset=dataset,
         metrics=[
             LLMContextPrecisionWithReference(llm=ragas_llm),
             LLMContextRecall(llm=ragas_llm),
         ],
+        run_config=RunConfig(max_workers=16),
         experiment_name="autoagent-rag-eval",
         show_progress=False,
     )
@@ -199,8 +209,11 @@ def _log_to_langsmith(
     if os.environ.get("LANGCHAIN_TRACING_V2") != "true":
         return
     try:
+        from datetime import datetime, timezone
+
         from langsmith import Client
         client = Client()
+        now = datetime.now(timezone.utc)
         client.create_run(
             name="rag-eval-aggregate",
             run_type="chain",
@@ -210,6 +223,8 @@ def _log_to_langsmith(
                 "context_recall": context_recall,
             },
             project_name=os.environ.get("LANGCHAIN_PROJECT", "autoagent"),
+            start_time=now,
+            end_time=now,
         )
     except Exception:
         # LangSmith logging is best-effort — never fail the test because of it
