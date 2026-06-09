@@ -7,8 +7,8 @@
     "year": 2019
   },
   {
-    "question": "Are there transmission issues with the 2017 Honda Civic?",
-    "reference": "The 2017 Honda Civic has complaints related to the CVT or automatic transmission hesitating, jerking, or shuddering during acceleration. Owners describe delayed engagement when pulling away from stops and rough downshifts.",
+    "question": "What steering problems have been reported for the 2017 Honda Civic?",
+    "reference": "The 2017 Honda Civic has significant NHTSA complaint volume about electric power steering failure. Owners report the steering wheel becoming stiff and unresponsive at highway speeds, and in some cases the steering self-correcting or jerking without driver input. The steering column stiffening unexpectedly while driving is a recurring pattern across multiple complaints.",
     "make": "Honda",
     "model": "Civic",
     "year": 2017
@@ -21,8 +21,8 @@
     "year": 2017
   },
   {
-    "question": "What transmission problems are reported for the 2018 Honda Accord?",
-    "reference": "The 2018 Honda Accord has complaints about transmission shudder and vibration at highway speeds, particularly with the 10-speed automatic. Owners describe a distinct shake or judder when the torque converter locks up, often during steady cruising between 40 and 70 mph.",
+    "question": "What engine problems have been reported for the 2018 Honda Accord?",
+    "reference": "The 2018 Honda Accord, especially the 1.5L turbocharged engine, has NHTSA complaints about premature head gasket failure, often around 80,000 miles. Owners report blown head gaskets along with fuel-injector and cooling-system problems, and in some cases a sudden loss of motive power while driving. The 1.5T head gasket failures span the 2018–2022 model years and have prompted class-action lawsuits.",
     "make": "Honda",
     "model": "Accord",
     "year": 2018
@@ -36,14 +36,14 @@
   },
   {
     "question": "What problems are reported for the 2020 Toyota Corolla?",
-    "reference": "The 2020 Toyota Corolla has NHTSA complaints about the automatic transmission hesitating or being unresponsive at low speeds. Some owners report issues with the forward collision warning system triggering false alerts, and a small number of complaints reference unusual engine noises at startup.",
+    "reference": "The 2020 Toyota Corolla has NHTSA complaints about electrical faults, including unexpected warning lights and a 'Communication Module Failure' message. Owners also report fuel-system and engine concerns, such as the engine maintenance-required light illuminating despite recent oil changes, and questions about the forward collision warning system.",
     "make": "Toyota",
     "model": "Corolla",
     "year": 2020
   },
   {
     "question": "Are there any reliability concerns with the 2019 Toyota RAV4?",
-    "reference": "The 2019 Toyota RAV4 has complaints about the new 8-speed automatic transmission hunting between gears and downshifting harshly. A number of owners also report issues with the radar cruise control and lane departure systems malfunctioning. Overall complaint volume is low relative to segment peers.",
+    "reference": "The 2019 Toyota RAV4 has NHTSA complaints about hesitation and lurching at low speeds and on acceleration from a stop, related to the 8-speed automatic. Owners also report structural problems with the rear hatch hinges being undersized and failing, causing the rear hatch to become misaligned or unusable.",
     "make": "Toyota",
     "model": "RAV4",
     "year": 2019
@@ -78,7 +78,7 @@
   },
   {
     "question": "What are the known issues with the 2019 Hyundai Sonata?",
-    "reference": "The 2019 Hyundai Sonata has NHTSA complaints about engine failure, stalling, and loss of power while driving. Some complaints reference sudden engine seizure without prior warning, tied to manufacturing debris in the engine block. Brake-related complaints and electrical issues appear in a smaller number of reports.",
+    "reference": "The 2019 Hyundai Sonata has NHTSA complaints about engine problems, including excessive oil consumption and abnormal engine knocking that owners worry signals a broader defect pattern. Other reported issues include rear-camera and electrical failures, exterior paint peeling, and low-beam headlight illumination problems.",
     "make": "Hyundai",
     "model": "Sonata",
     "year": 2019
@@ -92,7 +92,7 @@
   },
   {
     "question": "What issues does the 2018 Chevrolet Equinox have?",
-    "reference": "The 2018 Chevrolet Equinox has NHTSA complaints about the 1.5L turbocharged engine consuming excessive oil and the engine stalling. Owners report oil life dropping rapidly between changes and the vehicle requiring oil top-offs far more frequently than expected. Some complaints reference engine fires linked to oil consumption and leaks.",
+    "reference": "The 2018 Chevrolet Equinox has NHTSA complaints about engine problems and stalling — owners report the vehicle shutting down unexpectedly, including when releasing the brake at a stop, and needing engine repairs at relatively low mileage. Electrical and infotainment complaints, such as the screen staying at full brightness, and fuel-odor or fuel-leak reports also appear.",
     "make": "Chevrolet",
     "model": "Equinox",
     "year": 2018
@@ -106,35 +106,35 @@
   },
   {
     "question": "What engine problems have been reported for the 2017 Ford Escape?",
-    "reference": "The 2017 Ford Escape 1.5L EcoBoost has NHTSA complaints about coolant leaking into the engine, engine stalling, and overheating. A recall was issued related to the engine cylinder head cracking and allowing coolant into the combustion chamber, which could cause a no-start condition or engine fire.",
+    "reference": "The 2017 Ford Escape 1.5L EcoBoost has NHTSA complaints about coolant leaking into the engine cylinders, causing misfires, loss of power, and engine stalling. Owners report confirmed coolant intrusion, repeated cylinder misfire codes, and in many cases needing a full engine replacement.",
     "make": "Ford",
     "model": "Escape",
     "year": 2017
   },
   {
-    "question": "Are there safety issues reported for the 2016 Ford Explorer?",
-    "reference": "The 2016 Ford Explorer has significant NHTSA complaint volume regarding exhaust fumes and carbon monoxide entering the cabin through the HVAC system. Owners report headaches, nausea, and loss of consciousness. Ford issued a Technical Service Bulletin and later a recall addressing cracks in the exhaust system that allowed fumes to enter through the rear door seals.",
+    "question": "What exhaust fume or carbon monoxide problems have been reported for the 2016 Ford Explorer?",
+    "reference": "The 2016 Ford Explorer has NHTSA complaints about exhaust fumes entering the cabin, with owners reporting a strong exhaust odor while accelerating or at higher RPM and needing to roll the windows down to clear it. The issue is linked to engine and exhaust-system problems and raises carbon-monoxide exposure concerns.",
     "make": "Ford",
     "model": "Explorer",
     "year": 2016
   },
   {
     "question": "What reliability issues has the 2018 Subaru Outback been reported to have?",
-    "reference": "The 2018 Subaru Outback has NHTSA complaints about CVT vibration and shuddering, particularly at highway speeds. Owners also report the EyeSight driver assistance system malfunctioning in certain lighting conditions, and a small number of complaints reference excessive oil consumption in the 2.5L boxer engine.",
+    "reference": "The 2018 Subaru Outback has NHTSA complaints about the windshield cracking easily and repeatedly, often needing multiple replacements. Owners also report the infotainment head unit, navigation, and backup camera malfunctioning — the display control center failing or becoming unresponsive — which Subaru has acknowledged as a defect.",
     "make": "Subaru",
     "model": "Outback",
     "year": 2018
   },
   {
     "question": "What complaints exist for the 2018 Jeep Grand Cherokee?",
-    "reference": "The 2018 Jeep Grand Cherokee has NHTSA complaints about transmission shuddering and delayed engagement, particularly with the 8-speed automatic. Electrical complaints include infotainment system freezing and the shifter not correctly registering park. Some owners report inadvertent vehicle rollaway linked to the electronic shifter design.",
+    "reference": "The 2018 Jeep Grand Cherokee has NHTSA complaints about electrical and infotainment defects — the touchscreen delaminating and changing settings on its own, and the radio, volume, and seat heaters activating randomly. Owners also report the vehicle inadvertently rolling away while parked.",
     "make": "Jeep",
     "model": "Grand Cherokee",
     "year": 2018
   },
   {
     "question": "What problems have been reported for the 2017 Volkswagen Jetta?",
-    "reference": "The 2017 Volkswagen Jetta has NHTSA complaints about the automatic transmission hesitating and jerking during low-speed acceleration. Electrical system failures, including the battery draining unexpectedly and the infotainment unit resetting, appear in multiple reports. Some owners report issues with the braking system, including longer-than-expected stopping distances.",
+    "reference": "The 2017 Volkswagen Jetta has NHTSA complaints about a fuel-system defect (recall 20V648000) causing fuel leaks and a strong fuel odor inside the cabin. Owners also report the engine rattling and stalling after highway driving, and intermittent electrical problems such as the alarm horn failing.",
     "make": "Volkswagen",
     "model": "Jetta",
     "year": 2017
