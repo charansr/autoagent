@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     LLM_PRICES: dict[str, tuple[float, float]] = {
         "gpt-5-nano": (0.05, 0.40),
         "gpt-5.4-nano": (0.20, 1.25),  # copilot tier (third-party-reported price; verify)
+        "gpt-4.1-mini": (0.40, 1.60),  # mini tier (third-party-reported price; verify)
         "gpt-4.1-nano": (0.10, 0.40),  # RAGAS judge
         "text-embedding-3-small": (0.02, 0.0),
     }

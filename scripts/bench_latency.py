@@ -23,7 +23,6 @@ from app.services.copilot_tools import TOOLS
 # USD per 1M tokens (input, output); third-party-reported for models not in Settings.
 EXTRA_PRICES = {  # (gpt-5.4-nano now lives in Settings.LLM_PRICES)
     "gpt-5.4-mini": (0.75, 4.50),
-    "gpt-4.1-mini": (0.40, 1.60),
     "gpt-6-luna": (0.10, 0.50),
 }
 
