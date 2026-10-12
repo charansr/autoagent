@@ -84,6 +84,8 @@ Known gaps, scheduled in BUILD_PLAN.md:
 - **Git.**
   - Each phase gets a branch (`phase-N-short-name`) off `main`. Each feature gets a branch off the phase branch and a small PR back into it: one feature per PR.
   - Use conventional commit messages (`feat:`, `fix:`, `test:`, `chore:`, `docs:`).
+  - Commit very often: every test written, every test passing, every small refactor. Many tiny commits beat a few big ones.
+  - After a feature PR merges into the phase branch, delete its branch locally and on the remote. Only `main` and the current phase branch should exist at rest.
   - Never force-push, push to `main`, or rewrite history. The phase branch merges to `main` only after Charan approves at a checkpoint.
 - **Secrets.** Never read, print, or commit `.env`. Keep `.env.example` complete, with a comment on where to get each value. If a needed key is missing, stop and tell Charan which one.
 - **Cost guard.** Before any single operation likely to cost more than **$1** in API spend (bulk embedding, full RAGAS runs, Apify runs), stop, give an estimate, and wait for a yes. Prefer small dry runs first.
