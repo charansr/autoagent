@@ -78,7 +78,7 @@ class ListingPayload(BaseModel):
     user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
 
 
-@router.post("/api/v1/analyze", dependencies=[Depends(require_llm_budget)])
+@router.post("/api/v1/analyze")
 @limiter.limit(ANALYZE_LIMIT)
 async def analyze_listing(
     request: Request,
@@ -102,6 +102,10 @@ async def analyze_listing(
             "listing_id": existing.id,
             "scores": _format_scores(stored_scores),
         }
+
+    # --- Budget gate ---
+    # After the cache check: a cache hit costs nothing, so it keeps working at the cap.
+    await require_llm_budget(request)
 
     # --- Parallel I/O ---
     # llm.embed() runs alongside the NHTSA calls and market comps fetch —
