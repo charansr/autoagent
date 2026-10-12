@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/listings/{listing_id}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explain Listing */
+        post: operations["explain_listing_api_v1_listings__listing_id__explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -128,6 +145,23 @@ export interface components {
              * @description Full listing description text
              */
             description: string;
+            /**
+             * Days On Market
+             * @description Days since listing was posted
+             * @default 0
+             */
+            days_on_market: number;
+            /**
+             * User Monthly Miles
+             * @description User's estimated monthly mileage
+             * @default 1200
+             */
+            user_monthly_miles: number;
+            /**
+             * User Age Bracket
+             * @description User age bracket, e.g. '25-34'
+             */
+            user_age_bracket?: string | null;
         };
         /** UserPayload */
         UserPayload: {
@@ -257,6 +291,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    explain_listing_api_v1_listings__listing_id__explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

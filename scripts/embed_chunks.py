@@ -4,7 +4,7 @@ using text-embedding-3-small, then stores them in the Supabase embeddings table.
 
 Run:
     source .venv/bin/activate
-    python scripts/embed_chunks.py
+    PYTHONPATH=. python scripts/embed_chunks.py
 
 Idempotent: checks which sources are already fully indexed and skips them.
 Re-run safely after a crash — only unindexed chunks will be processed.
@@ -17,18 +17,19 @@ System design concepts illustrated here:
     (111k × 1536 floats × 4 bytes = 678 MB if loaded all at once)
   - Vector insert: pgvector accepts "[x1,x2,...]" string cast with ::vector(1536)
 """
+
 import asyncio
 import json
-import os
 import sys
 import time
 from pathlib import Path
 
 import asyncpg
-from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
-load_dotenv()
+from app.config import get_settings
+
+settings = get_settings()
 
 # ---------------------------------------------------------------------------
 # Config
@@ -38,11 +39,11 @@ CHUNK_FILES = [
     Path("data/chunks_reddit.jsonl"),
 ]
 
-EMBED_MODEL    = "text-embedding-3-small"   # 1536 dims, $0.02/1M tokens
-BATCH_SIZE     = 100    # chunks per OpenAI API call (max 2048 allowed)
-SUPER_BATCH    = 1000   # chunks per DB flush round — bounds memory to ~6 MB/round
-MAX_CONCURRENT = 10     # simultaneous OpenAI calls (rate limit: 1M TPM)
-COST_PER_1M    = 0.02   # USD
+EMBED_MODEL = settings.EMBEDDING_MODEL  # 1536 dims, $0.02/1M tokens
+BATCH_SIZE = 100  # chunks per OpenAI API call (max 2048 allowed)
+SUPER_BATCH = 1000  # chunks per DB flush round — bounds memory to ~6 MB/round
+MAX_CONCURRENT = 10  # simultaneous OpenAI calls (rate limit: 1M TPM)
+COST_PER_1M = 0.02  # USD
 
 INSERT_SQL = """
     INSERT INTO embeddings
@@ -56,8 +57,8 @@ INSERT_SQL = """
 # Helpers
 # ---------------------------------------------------------------------------
 
-MAX_PER_YMM_YEAR = 50   # chunks sampled per (make, model, year) group
-                        # keeps total corpus ~13k rows → ~215 MB, under 500 MB free tier
+MAX_PER_YMM_YEAR = 50  # chunks sampled per (make, model, year) group
+# keeps total corpus ~13k rows → ~215 MB, under 500 MB free tier
 
 
 def load_chunks(paths: list[Path]) -> list[dict]:
@@ -112,18 +113,18 @@ def sample_chunks(chunks: list[dict]) -> list[dict]:
         sampled.extend(rng.sample(group, MAX_PER_YMM_YEAR))
 
     total_before = len(chunks)
-    total_after  = len(sampled)
-    print(f"  Sampled {total_after:,} / {total_before:,} chunks "
-          f"(max {MAX_PER_YMM_YEAR}/group, deterministic random)")
+    total_after = len(sampled)
+    print(
+        f"  Sampled {total_after:,} / {total_before:,} chunks "
+        f"(max {MAX_PER_YMM_YEAR}/group, deterministic random)"
+    )
     return sampled
 
 
 async def already_indexed(pool: asyncpg.Pool, source: str) -> int:
     """Return how many rows already exist for this source."""
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "SELECT count(*) FROM embeddings WHERE source = $1", source
-        )
+        row = await conn.fetchrow("SELECT count(*) FROM embeddings WHERE source = $1", source)
     return row[0]
 
 
@@ -147,10 +148,7 @@ async def embed_super_batch(
 ) -> list[list[float]]:
     # Step 4: split 1000 chunks into 10 sub-batches of 100, embed concurrently.
     sub_batches = [chunks[i : i + BATCH_SIZE] for i in range(0, len(chunks), BATCH_SIZE)]
-    tasks = [
-        embed_one_batch(client, semaphore, [c["content"] for c in sb])
-        for sb in sub_batches
-    ]
+    tasks = [embed_one_batch(client, semaphore, [c["content"] for c in sb]) for sb in sub_batches]
     results = await asyncio.gather(*tasks)
     # Flatten: [[emb, emb, ...], [emb, emb, ...], ...] → [emb, emb, ...]
     embeddings: list[list[float]] = []
@@ -169,15 +167,15 @@ async def insert_batch(
     rows = [
         (
             chunk["content"],
-            json.dumps(embedding),          # becomes ::vector(1536) in SQL
+            json.dumps(embedding),  # becomes ::vector(1536) in SQL
             chunk.get("source"),
             chunk.get("make"),
             chunk.get("model"),
             chunk.get("year_min"),
             chunk.get("year_max"),
-            chunk.get("tags") or [],        # asyncpg serialises Python list → text[]
+            chunk.get("tags") or [],  # asyncpg serialises Python list → text[]
         )
-        for chunk, embedding in zip(chunks, embeddings)
+        for chunk, embedding in zip(chunks, embeddings, strict=True)
     ]
     # Supabase sets default_transaction_read_only=on at the database level
     # when storage exceeds the free tier limit. An explicit in-session SET
@@ -195,6 +193,7 @@ async def insert_batch(
 # Main
 # ---------------------------------------------------------------------------
 
+
 async def main() -> None:
     print("Loading chunks...")
     all_chunks = load_chunks(CHUNK_FILES)
@@ -204,14 +203,14 @@ async def main() -> None:
     # Cost estimate — shown before any API calls are made.
     # Using average measured token length from sampling (~140 tokens/chunk).
     est_tokens = len(all_chunks) * 140
-    est_cost   = est_tokens / 1_000_000 * COST_PER_1M
-    est_min    = len(all_chunks) / (10 * 100 / 0.3) / 60   # rough time estimate
-    print(f"Estimated cost:    ${est_cost:.3f}  ({est_tokens/1_000_000:.1f}M tokens)")
+    est_cost = est_tokens / 1_000_000 * COST_PER_1M
+    est_min = len(all_chunks) / (10 * 100 / 0.3) / 60  # rough time estimate
+    print(f"Estimated cost:    ${est_cost:.3f}  ({est_tokens / 1_000_000:.1f}M tokens)")
     print(f"Estimated runtime: ~{est_min:.0f} minutes at {MAX_CONCURRENT} concurrent calls")
     print()
 
     # Step 6 — idempotency check: count already-indexed rows per source.
-    db_url = os.getenv("DATABASE_URL")
+    db_url = settings.DATABASE_URL
     pool = await asyncpg.create_pool(db_url)
 
     sources = list({c.get("source") for c in all_chunks if c.get("source")})
@@ -219,13 +218,15 @@ async def main() -> None:
     to_embed: list[dict] = []
     for source in sorted(sources):
         source_chunks = [c for c in all_chunks if c.get("source") == source]
-        already        = await already_indexed(pool, source)
+        already = await already_indexed(pool, source)
         if already >= len(source_chunks):
             print(f"  {source}: already indexed ({already:,} rows) — skipping")
         else:
             skipped = already
-            new_chunks = source_chunks[skipped:]   # resume from where we left off
-            print(f"  {source}: {already:,}/{len(source_chunks):,} indexed — will embed {len(new_chunks):,}")
+            new_chunks = source_chunks[skipped:]  # resume from where we left off
+            print(
+                f"  {source}: {already:,}/{len(source_chunks):,} indexed — will embed {len(new_chunks):,}"
+            )
             to_embed.extend(new_chunks)
 
     if not to_embed:
@@ -238,12 +239,12 @@ async def main() -> None:
         input("Press Enter to start (Ctrl+C to abort)... ")
     print()
 
-    client    = AsyncOpenAI()
+    client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
     semaphore = asyncio.Semaphore(MAX_CONCURRENT)
 
-    total  = len(to_embed)
-    done   = 0
-    t0     = time.perf_counter()
+    total = len(to_embed)
+    done = 0
+    t0 = time.perf_counter()
 
     for i in range(0, total, SUPER_BATCH):
         super_batch = to_embed[i : i + SUPER_BATCH]
@@ -254,21 +255,21 @@ async def main() -> None:
         # Write to DB
         await insert_batch(pool, super_batch, embeddings)
 
-        done    += len(super_batch)
-        elapsed  = time.perf_counter() - t0
-        rate     = done / elapsed if elapsed > 0 else 0
-        eta_s    = (total - done) / rate if rate > 0 else 0
+        done += len(super_batch)
+        elapsed = time.perf_counter() - t0
+        rate = done / elapsed if elapsed > 0 else 0
+        eta_s = (total - done) / rate if rate > 0 else 0
 
         print(
             f"  {done:>7,}/{total:,}  "
-            f"({100*done//total:>2}%)  "
+            f"({100 * done // total:>2}%)  "
             f"{rate:>5.0f} chunks/s  "
-            f"ETA {eta_s/60:.1f}m"
+            f"ETA {eta_s / 60:.1f}m"
         )
 
     elapsed_total = time.perf_counter() - t0
-    actual_cost   = done * 140 / 1_000_000 * COST_PER_1M
-    print(f"\nDone. {done:,} chunks indexed in {elapsed_total/60:.1f}m  (~${actual_cost:.3f})")
+    actual_cost = done * 140 / 1_000_000 * COST_PER_1M
+    print(f"\nDone. {done:,} chunks indexed in {elapsed_total / 60:.1f}m  (~${actual_cost:.3f})")
     await pool.close()
 
 
