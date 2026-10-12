@@ -16,12 +16,14 @@ export default defineManifest({
   content_scripts: [
     {
       // Craigslist listing URLs: legacy https://<city>.craigslist.org/<area>/cto/d/<slug>/<id>.html
-      // and the current https://www.craigslist.org/view/d/<slug>/<id>.
-      matches: ["https://*.craigslist.org/*/d/*", "https://*.craigslist.org/view/d/*"],
-      js: ["src/content/index.tsx"],
-    },
-    {
-      matches: ["https://www.cars.com/vehicledetail/*"],
+      // and the current https://www.craigslist.org/view/d/<slug>/<id>. One entry for all sites:
+      // CRXJS builds one web_accessible_resources rule per script, so splitting it would leave
+      // the second site unable to load the bundle.
+      matches: [
+        "https://*.craigslist.org/*/d/*",
+        "https://*.craigslist.org/view/d/*",
+        "https://www.cars.com/vehicledetail/*",
+      ],
       js: ["src/content/index.tsx"],
     },
   ],
