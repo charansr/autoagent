@@ -18,6 +18,7 @@ from app.dependencies import (
     get_market_comps_repo,
     get_nhtsa_client,
     get_scores_repo,
+    require_chat_quota,
     require_llm_budget,
 )
 from app.repositories.copilot_repository import CopilotRepository
@@ -74,7 +75,10 @@ async def with_heartbeat(events: AsyncIterator[str], interval: float) -> AsyncIt
         task.cancel()  # client disconnected or finished
 
 
-@router.post("/api/v1/chat/{listing_id}", dependencies=[Depends(require_llm_budget)])
+@router.post(
+    "/api/v1/chat/{listing_id}",
+    dependencies=[Depends(require_chat_quota), Depends(require_llm_budget)],
+)
 async def chat(
     listing_id: str,
     body: ChatRequest,

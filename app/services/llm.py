@@ -241,8 +241,8 @@ one explaining the True Monthly Cost breakdown."""
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            max_tokens=400,
-            temperature=0.4,
+            # No max_tokens/temperature: gpt-5 models reject both (400), and the prompt already
+            # asks for 2-3 sentences per section.
         )
 
         await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
@@ -278,12 +278,15 @@ one explaining the True Monthly Cost breakdown."""
         tier: str = "full",
         endpoint: str = "unknown",
         user_id: str | None = None,
+        tool_choice: dict | None = None,
     ) -> AsyncIterator[dict]:
         """One model turn of the copilot. Yields {"type": "token", "text"} per delta, then one
         {"type": "message", "content", "tool_calls": [{id, name, arguments}]}. Streaming reports
         usage only on a final chunk (include_usage), so the llm_usage row is written at the end."""
         model = self._model(tier)
         kwargs = {"tools": tools} if tools else {}
+        if tools and tool_choice:
+            kwargs["tool_choice"] = tool_choice  # e.g. force one named tool
         stream = await self._client.chat.completions.create(
             model=model,
             messages=messages,
