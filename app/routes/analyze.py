@@ -1,27 +1,28 @@
 import asyncio
 import hashlib
 import statistics
-from typing import Optional
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
+
 from app.clients.nhtsa import NHTSAClient
-from app.services.llm import LLMService
+from app.dependencies import (
+    get_embedding_repo,
+    get_listing_repo,
+    get_llm_service,
+    get_market_comps_repo,
+    get_nhtsa_client,
+    get_scores_repo,
+)
+from app.limiter import limiter
+from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.scores_repository import ScoresRepository
-from app.repositories.embedding_repository import EmbeddingRepository
-from app.dependencies import (
-    get_listing_repo,
-    get_market_comps_repo,
-    get_nhtsa_client,
-    get_llm_service,
-    get_scores_repo,
-    get_embedding_repo,
-)
-from app.limiter import limiter
+from app.services.llm import LLMService
+from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
 from scoring.risk_score import risk_score
-from scoring.cost import monthly_cost
 
 router = APIRouter()
 
@@ -32,27 +33,27 @@ router = APIRouter()
 # v2 will compute this from real NHTSA data aggregated over time.
 # ---------------------------------------------------------------------------
 YMM_AVG_COMPLAINTS: dict[tuple[str, str], float] = {
-    ("Honda",     "Civic"):           45.0,
-    ("Toyota",    "Camry"):           60.0,
-    ("Ford",      "F-150"):          120.0,
-    ("Chevrolet", "Silverado 1500"):  90.0,
-    ("Honda",     "Accord"):          55.0,
-    ("Toyota",    "Corolla"):         40.0,
-    ("Nissan",    "Altima"):          70.0,
-    ("Chevrolet", "Corvette"):        25.0,
+    ("Honda", "Civic"): 45.0,
+    ("Toyota", "Camry"): 60.0,
+    ("Ford", "F-150"): 120.0,
+    ("Chevrolet", "Silverado 1500"): 90.0,
+    ("Honda", "Accord"): 55.0,
+    ("Toyota", "Corolla"): 40.0,
+    ("Nissan", "Altima"): 70.0,
+    ("Chevrolet", "Corvette"): 25.0,
 }
 YMM_AVG_COMPLAINTS_DEFAULT = 50.0
 
 # EPA combined MPG by (make, model) — used for fuel cost estimate.
 # v2 will call fueleconomy.gov API keyed on VIN or YMM.
 EPA_MPG: dict[tuple[str, str], float] = {
-    ("Honda",     "Civic"):    32.0,
-    ("Toyota",    "Camry"):    32.0,
-    ("Ford",      "F-150"):    20.0,
+    ("Honda", "Civic"): 32.0,
+    ("Toyota", "Camry"): 32.0,
+    ("Ford", "F-150"): 20.0,
     ("Chevrolet", "Silverado 1500"): 18.0,
-    ("Honda",     "Accord"):   30.0,
-    ("Toyota",    "Corolla"):  34.0,
-    ("Nissan",    "Altima"):   28.0,
+    ("Honda", "Accord"): 30.0,
+    ("Toyota", "Corolla"): 34.0,
+    ("Nissan", "Altima"): 28.0,
     ("Chevrolet", "Corvette"): 19.0,
 }
 EPA_MPG_DEFAULT = 25.0
@@ -69,8 +70,10 @@ class ListingPayload(BaseModel):
     mileage: int = Field(..., ge=0, description="Odometer reading in miles")
     description: str = Field(..., description="Full listing description text")
     days_on_market: int = Field(default=0, ge=0, description="Days since listing was posted")
-    user_monthly_miles: float = Field(default=1200.0, description="User's estimated monthly mileage")
-    user_age_bracket: Optional[str] = Field(default=None, description="User age bracket, e.g. '25-34'")
+    user_monthly_miles: float = Field(
+        default=1200.0, description="User's estimated monthly mileage"
+    )
+    user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
 
 
 @router.post("/api/v1/analyze")
@@ -109,9 +112,7 @@ async def analyze_listing(
         nhtsa.get_complaints(listing.make, listing.model, listing.year),
         nhtsa.get_recalls(listing.make, listing.model, listing.year),
         comps_repo.get_comps(listing.make, listing.model, listing.year),
-        llm.embed(
-            f"{listing.year} {listing.make} {listing.model} reliability problems issues"
-        ),
+        llm.embed(f"{listing.year} {listing.make} {listing.model} reliability problems issues"),
     )
 
     # --- RAG reliability lookup (sequential — depends on query_embedding) ---
@@ -126,7 +127,7 @@ async def analyze_listing(
         year=listing.year,
         query_embedding=query_embedding,
     )
-    rag_reliability_score: Optional[float] = None
+    rag_reliability_score: float | None = None
     if rag_chunks:
         rag_reliability_score = await llm.score_reliability(
             rag_chunks, listing.make, listing.model, listing.year
@@ -155,14 +156,14 @@ async def analyze_listing(
     # They run synchronously in under 1ms total.
     comp_prices = [float(c.price) for c in comps]
     ymm_avg_price = statistics.mean(comp_prices) if comp_prices else 0.0
-    ymm_avg_mileage = statistics.mean(
-        [c.mileage_bucket for c in comps if c.mileage_bucket]
-    ) if comps else 0.0
+    ymm_avg_mileage = (
+        statistics.mean([c.mileage_bucket for c in comps if c.mileage_bucket]) if comps else 0.0
+    )
 
     deal = deal_score(
         listing_price=listing.price,
         local_comps=comp_prices,
-        national_comps=comp_prices,     # v1: no geo separation yet; same list for both
+        national_comps=comp_prices,  # v1: no geo separation yet; same list for both
         days_on_market=listing.days_on_market,
         listing_mileage=listing.mileage,
         ymm_avg_mileage=ymm_avg_mileage,

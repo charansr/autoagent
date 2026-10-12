@@ -1,10 +1,9 @@
-import pytest
-from scoring.risk_score import risk_score, RiskScoreResult
-
+from scoring.risk_score import risk_score
 
 # ---------------------------------------------------------------------------
 # Happy path — all sub-scores present
 # ---------------------------------------------------------------------------
+
 
 def test_clean_vehicle_scores_high():
     # 0 open recalls, below-average complaints, 1 owner, no accident.
@@ -13,7 +12,7 @@ def test_clean_vehicle_scores_high():
         open_recall_count=0,
         closed_recall_count=0,
         complaint_count=5,
-        ymm_avg_complaint_count=20,    # well below average
+        ymm_avg_complaint_count=20,  # well below average
         owner_count=1,
         owner_count_confidence=0.9,
         accident_mentioned=False,
@@ -28,7 +27,7 @@ def test_high_risk_vehicle_scores_low():
         open_recall_count=3,
         closed_recall_count=0,
         complaint_count=60,
-        ymm_avg_complaint_count=20,    # 3x average
+        ymm_avg_complaint_count=20,  # 3x average
         owner_count=3,
         owner_count_confidence=0.9,
         accident_mentioned=True,
@@ -40,6 +39,7 @@ def test_high_risk_vehicle_scores_low():
 # ---------------------------------------------------------------------------
 # NHTSA recall sub-score
 # ---------------------------------------------------------------------------
+
 
 def test_open_recalls_penalise_score():
     # Each open recall costs 15 points. 2 open recalls = -30 from recall_sub.
@@ -53,7 +53,7 @@ def test_open_recalls_penalise_score():
         accident_mentioned=False,
         accident_confidence=0.9,
     )
-    assert result.recall_sub == 70.0   # 100 - (2 * 15) = 70
+    assert result.recall_sub == 70.0  # 100 - (2 * 15) = 70
 
 
 def test_closed_recalls_add_bonus():
@@ -91,6 +91,7 @@ def test_recall_sub_clipped_to_zero():
 # ---------------------------------------------------------------------------
 # Accident sub-score
 # ---------------------------------------------------------------------------
+
 
 def test_accident_mentioned_applies_penalty():
     # accident_mentioned=True with high confidence → accident_sub=20.
@@ -132,8 +133,8 @@ def test_low_accident_confidence_excludes_sub_score():
         ymm_avg_complaint_count=10,
         owner_count=1,
         owner_count_confidence=0.9,
-        accident_mentioned=True,       # would be a penalty if trusted
-        accident_confidence=0.5,       # but confidence too low
+        accident_mentioned=True,  # would be a penalty if trusted
+        accident_confidence=0.5,  # but confidence too low
     )
     assert result.accident_sub is None
     assert "accident" in result.excluded
@@ -158,6 +159,7 @@ def test_accident_none_excludes_sub_score():
 # ---------------------------------------------------------------------------
 # Owner count sub-score
 # ---------------------------------------------------------------------------
+
 
 def test_single_owner_scores_100():
     result = risk_score(
@@ -224,6 +226,7 @@ def test_low_owner_confidence_excludes_sub_score():
 # Weight redistribution
 # ---------------------------------------------------------------------------
 
+
 def test_score_still_valid_when_most_subs_excluded():
     # Only recall is guaranteed to be present.
     # If every other sub-score is excluded, recall carries 100% of the weight.
@@ -231,12 +234,12 @@ def test_score_still_valid_when_most_subs_excluded():
         open_recall_count=0,
         closed_recall_count=0,
         complaint_count=0,
-        ymm_avg_complaint_count=0,     # triggers complaint exclusion
-        owner_count=None,              # excluded
+        ymm_avg_complaint_count=0,  # triggers complaint exclusion
+        owner_count=None,  # excluded
         owner_count_confidence=0.0,
-        accident_mentioned=None,       # excluded
+        accident_mentioned=None,  # excluded
         accident_confidence=0.0,
-        rag_reliability_score=None,    # excluded
+        rag_reliability_score=None,  # excluded
     )
     assert result.score is not None
     assert 0 <= result.score <= 100

@@ -1,18 +1,19 @@
 import json
 from dataclasses import dataclass, field
-from typing import Optional
+
 import asyncpg
+
 
 @dataclass
 class EmbeddingChunk:
     content: str
     source: str
-    make: Optional[str]
-    model: Optional[str]
-    year_min: Optional[int]
-    year_max: Optional[int]
+    make: str | None
+    model: str | None
+    year_min: int | None
+    year_max: int | None
     tags: list[str] = field(default_factory=list)
-    similarity: float = 0.0   # cosine similarity 0–1; caller uses this for threshold gating
+    similarity: float = 0.0  # cosine similarity 0–1; caller uses this for threshold gating
 
 
 class EmbeddingRepository:
@@ -85,7 +86,11 @@ class EmbeddingRepository:
                 ORDER  BY embedding <=> $1::vector(1536)
                 LIMIT  $5
                 """,
-                query_vec, make, model, year, limit,
+                query_vec,
+                make,
+                model,
+                year,
+                limit,
             )
 
         chunks = [
