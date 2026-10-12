@@ -1,5 +1,6 @@
 import logging
 import re
+from collections.abc import AsyncIterator
 
 from langsmith.wrappers import wrap_openai
 from openai import AsyncOpenAI
@@ -247,6 +248,74 @@ one explaining the True Monthly Cost breakdown."""
         await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
         narrative = response.choices[0].message.content or ""
         return {"narrative": narrative}
+
+    def _model(self, tier: str) -> str:
+        return self._settings.LLM_MODEL_FULL if tier == "full" else self._settings.LLM_MODEL_MINI
+
+    async def complete(
+        self,
+        system: str,
+        user: str,
+        *,
+        tier: str = "mini",
+        endpoint: str = "unknown",
+        user_id: str | None = None,
+    ) -> str:
+        """One-shot free-text generation (seller drafts, comparison narratives)."""
+        model = self._model(tier)
+        response = await self._client.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        )
+        await self._log_usage(response, model, endpoint, user_id)
+        return response.choices[0].message.content or ""
+
+    async def chat_stream(
+        self,
+        messages: list[dict],
+        tools: list[dict] | None = None,
+        *,
+        tier: str = "full",
+        endpoint: str = "unknown",
+        user_id: str | None = None,
+    ) -> AsyncIterator[dict]:
+        """One model turn of the copilot. Yields {"type": "token", "text"} per delta, then one
+        {"type": "message", "content", "tool_calls": [{id, name, arguments}]}. Streaming reports
+        usage only on a final chunk (include_usage), so the llm_usage row is written at the end."""
+        model = self._model(tier)
+        kwargs = {"tools": tools} if tools else {}
+        stream = await self._client.chat.completions.create(
+            model=model,
+            messages=messages,
+            stream=True,
+            stream_options={"include_usage": True},
+            **kwargs,
+        )
+        text: list[str] = []
+        calls: dict[int, dict] = {}  # tool-call deltas arrive in pieces, keyed by index
+        usage_chunk = None
+        async for chunk in stream:
+            if chunk.usage:
+                usage_chunk = chunk
+            if not chunk.choices:
+                continue
+            delta = chunk.choices[0].delta
+            if delta.content:
+                text.append(delta.content)
+                yield {"type": "token", "text": delta.content}
+            for tc in delta.tool_calls or []:
+                c = calls.setdefault(tc.index, {"id": "", "name": "", "arguments": ""})
+                c["id"] = tc.id or c["id"]
+                if tc.function:
+                    c["name"] += tc.function.name or ""
+                    c["arguments"] += tc.function.arguments or ""
+        if usage_chunk:
+            await self._log_usage(usage_chunk, model, endpoint, user_id)
+        yield {
+            "type": "message",
+            "content": "".join(text),
+            "tool_calls": [calls[i] for i in sorted(calls)],
+        }
 
     async def embed_batch(
         self, texts: list[str], endpoint: str = "unknown", user_id: str | None = None

@@ -10,7 +10,9 @@ from app.clients.nhtsa import NHTSAClient
 from app.config import get_settings
 from app.limiter import limiter
 from app.repositories.usage_repository import UsageRepository
+from app.routes.actions import router as actions_router
 from app.routes.analyze import router as analyze_router
+from app.routes.chat import router as chat_router
 from app.routes.explain import router as explain_router
 from app.routes.listings import router as listings_router
 from app.routes.me import router as me_router
@@ -46,6 +48,8 @@ app.include_router(me_router)
 app.include_router(explain_router)
 app.include_router(listings_router)
 app.include_router(quota_router)
+app.include_router(chat_router)
+app.include_router(actions_router)
 
 
 @app.get("/health")

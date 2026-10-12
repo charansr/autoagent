@@ -6,10 +6,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
 from app.clients.nhtsa import NHTSAClient
+from app.repositories.copilot_repository import CopilotRepository
 from app.repositories.embedding_repository import EmbeddingRepository
+from app.repositories.feedback_repository import FeedbackRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.reliability_repository import ReliabilityRepository
+from app.repositories.saved_listings_repository import SavedListingsRepository
 from app.repositories.scores_repository import ScoresRepository
 from app.repositories.usage_repository import UsageRepository
 from app.repositories.user_repository import UserRepository
@@ -50,6 +53,18 @@ def get_embedding_repo(request: Request) -> EmbeddingRepository:
     return EmbeddingRepository(
         request.app.state.pool, request.app.state.settings.SIMILARITY_THRESHOLD
     )
+
+
+def get_copilot_repo(request: Request) -> CopilotRepository:
+    return CopilotRepository(request.app.state.pool)
+
+
+def get_feedback_repo(request: Request) -> FeedbackRepository:
+    return FeedbackRepository(request.app.state.pool)
+
+
+def get_saved_repo(request: Request) -> SavedListingsRepository:
+    return SavedListingsRepository(request.app.state.pool)
 
 
 def get_current_user_id(
