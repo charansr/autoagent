@@ -5,11 +5,11 @@ from dataclasses import dataclass, field
 class RiskScoreResult:
     score: int
     recall_sub: float
-    complaint_sub: float | None      # None if excluded
-    owner_sub: float | None          # None if excluded (low LLM confidence)
-    accident_sub: float | None       # None if excluded (low LLM confidence)
-    rag_sub: float | None            # None if excluded (Phase 3 — not built yet)
-    excluded: list[str] = field(default_factory=list)   # names of excluded sub-scores
+    complaint_sub: float | None  # None if excluded
+    owner_sub: float | None  # None if excluded (low LLM confidence)
+    accident_sub: float | None  # None if excluded (low LLM confidence)
+    rag_sub: float | None  # None if excluded (Phase 3 — not built yet)
+    excluded: list[str] = field(default_factory=list)  # names of excluded sub-scores
 
 
 def _clip(value: float, low: float, high: float) -> float:
@@ -44,7 +44,8 @@ def risk_score(
     # -----------------------------------------------------------------------
     recall_sub = _clip(
         100 - (open_recall_count * 15) + (closed_recall_count * 2),
-        0, 100,
+        0,
+        100,
     )
 
     # -----------------------------------------------------------------------
@@ -145,25 +146,20 @@ def risk_score(
     # total of included weights so they sum to 1 again.
     # -----------------------------------------------------------------------
     base_weights = {
-        "recall":    (0.20, recall_sub),
+        "recall": (0.20, recall_sub),
         "complaint": (0.20, complaint_sub),
-        "owner":     (0.15, owner_sub),
-        "accident":  (0.20, accident_sub),
-        "rag":       (0.25, rag_sub),
+        "owner": (0.15, owner_sub),
+        "accident": (0.20, accident_sub),
+        "rag": (0.25, rag_sub),
     }
 
     included = {
-        name: (weight, sub)
-        for name, (weight, sub) in base_weights.items()
-        if sub is not None
+        name: (weight, sub) for name, (weight, sub) in base_weights.items() if sub is not None
     }
 
     total_included_weight = sum(w for w, _ in included.values())
 
-    raw = sum(
-        (weight / total_included_weight) * sub
-        for weight, sub in included.values()
-    )
+    raw = sum((weight / total_included_weight) * sub for weight, sub in included.values())
 
     return RiskScoreResult(
         score=round(_clip(raw, 0, 100)),

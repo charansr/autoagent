@@ -37,18 +37,19 @@ class UserRepository:
                 ON CONFLICT (email) DO NOTHING
                 RETURNING *
                 """,
-                user_id, email, zip_code, age_bracket, monthly_mileage_est,
+                user_id,
+                email,
+                zip_code,
+                age_bracket,
+                monthly_mileage_est,
             )
         if row is None:
             return None
         return UserRecord(**dict(row))
-    
+
     async def get_by_user_id(self, user_id: str) -> UserRecord | None:
         async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT * FROM users WHERE id = $1",
-                user_id
-            )
+            row = await conn.fetchrow("SELECT * FROM users WHERE id = $1", user_id)
         if row is None:
             return None
         return UserRecord(**dict(row))

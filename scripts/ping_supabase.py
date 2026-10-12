@@ -3,6 +3,7 @@ Pings the Supabase Postgres instance to keep it from auto-pausing.
 Run from the project root whenever you want:
     PYTHONPATH=. python scripts/ping_supabase.py
 """
+
 import asyncio
 
 import asyncpg

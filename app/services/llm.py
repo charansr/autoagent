@@ -20,6 +20,7 @@ from app.config import Settings
 # descriptions, the better the extraction quality.
 # ---------------------------------------------------------------------------
 
+
 class ExtractionResult(BaseModel):
     # VIN is 17 alphanumeric characters, no I, O, or Q (SAE J454 standard).
     # Optional because many Craigslist listings don't include a VIN.
@@ -115,6 +116,7 @@ class ExtractionResult(BaseModel):
 #   0 = severe: systemic, safety-critical complaints
 # ---------------------------------------------------------------------------
 
+
 class ReliabilityAssessment(BaseModel):
     reliability_score: float = Field(
         ge=0.0,
@@ -139,6 +141,7 @@ class ReliabilityAssessment(BaseModel):
 # cost — without any changes to the calling code. You just use the client
 # exactly as normal and traces appear automatically in smith.langchain.com.
 # ---------------------------------------------------------------------------
+
 
 class LLMService:
     def __init__(self, settings: Settings):
@@ -200,31 +203,31 @@ class LLMService:
 
         user_prompt = f"""Explain the following scores for a used car listing:
 
-Deal Score: {deal.get('score')} / 100
-- Local price percentile sub-score: {round(deal.get('local_sub', 0))}
-- National price percentile sub-score: {round(deal.get('national_sub', 0))}
-- Days on market sub-score: {round(deal.get('dom_sub', 0))}
-- Mileage-adjusted price sub-score: {round(deal.get('mileage_sub', 0))}
-- Low confidence (few comps): {deal.get('low_confidence')}
+Deal Score: {deal.get("score")} / 100
+- Local price percentile sub-score: {round(deal.get("local_sub", 0))}
+- National price percentile sub-score: {round(deal.get("national_sub", 0))}
+- Days on market sub-score: {round(deal.get("dom_sub", 0))}
+- Mileage-adjusted price sub-score: {round(deal.get("mileage_sub", 0))}
+- Low confidence (few comps): {deal.get("low_confidence")}
 
-Risk Score: {risk.get('score')} / 100
-- Recall sub-score: {risk.get('recall_sub')}
-- Complaint sub-score: {risk.get('complaint_sub')}
-- Owner count sub-score: {risk.get('owner_sub')}
-- Accident signal sub-score: {risk.get('accident_sub')}
-- Excluded sub-scores: {risk.get('excluded')}
+Risk Score: {risk.get("score")} / 100
+- Recall sub-score: {risk.get("recall_sub")}
+- Complaint sub-score: {risk.get("complaint_sub")}
+- Owner count sub-score: {risk.get("owner_sub")}
+- Accident signal sub-score: {risk.get("accident_sub")}
+- Excluded sub-scores: {risk.get("excluded")}
 
-True Monthly Cost: ${cost.get('total')}
-- Loan payment: ${cost.get('loan_payment')}
-- Fuel: ${cost.get('fuel_cost')}
-- Insurance estimate: ${cost.get('insurance_monthly')}
-- Maintenance estimate: ${cost.get('maintenance_monthly')}
-- Depreciation: ${cost.get('depreciation_monthly')}
+True Monthly Cost: ${cost.get("total")}
+- Loan payment: ${cost.get("loan_payment")}
+- Fuel: ${cost.get("fuel_cost")}
+- Insurance estimate: ${cost.get("insurance_monthly")}
+- Maintenance estimate: ${cost.get("maintenance_monthly")}
+- Depreciation: ${cost.get("depreciation_monthly")}
 
-Data context: {inputs.get('comp_count')} comparable listings found, \
-{inputs.get('open_recall_count')} open recalls, \
-{inputs.get('complaint_count')} NHTSA complaints, \
-VIN decoded: {inputs.get('vin_decoded')}.
+Data context: {inputs.get("comp_count")} comparable listings found, \
+{inputs.get("open_recall_count")} open recalls, \
+{inputs.get("complaint_count")} NHTSA complaints, \
+VIN decoded: {inputs.get("vin_decoded")}.
 
 Write three short paragraphs: one explaining the Deal Score, one explaining the Risk Score, \
 one explaining the True Monthly Cost breakdown."""
@@ -255,7 +258,7 @@ one explaining the True Monthly Cost breakdown."""
 
     async def score_reliability(
         self,
-        chunks: list,   # list[EmbeddingChunk] — typed as list to avoid circular import
+        chunks: list,  # list[EmbeddingChunk] — typed as list to avoid circular import
         make: str,
         model: str,
         year: int,

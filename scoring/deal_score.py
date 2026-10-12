@@ -4,8 +4,8 @@ from math import exp
 
 @dataclass
 class DealScoreResult:
-    score: int | None        # None means insufficient data — do not display
-    low_confidence: bool        # True when local_comps < 5 (score shown with disclosure)
+    score: int | None  # None means insufficient data — do not display
+    low_confidence: bool  # True when local_comps < 5 (score shown with disclosure)
     local_sub: float
     national_sub: float
     dom_sub: float
@@ -17,6 +17,7 @@ def _rank_of(price: float, comps: list[float]) -> int:
     # bisect_left gives us the insertion point — equivalent to "how many comps
     # are cheaper than this price", which is exactly the rank we need.
     from bisect import bisect_left
+
     return bisect_left(sorted(comps), price)
 
 
@@ -139,18 +140,9 @@ def deal_score(
     #   mileage   = 0.15       mileage   = 0.15
     # -----------------------------------------------------------------------
     if low_confidence:
-        raw = (
-            0.70 * national_sub +
-            0.15 * dom_sub +
-            0.15 * mileage_sub
-        )
+        raw = 0.70 * national_sub + 0.15 * dom_sub + 0.15 * mileage_sub
     else:
-        raw = (
-            0.50 * local_sub +
-            0.20 * national_sub +
-            0.15 * dom_sub +
-            0.15 * mileage_sub
-        )
+        raw = 0.50 * local_sub + 0.20 * national_sub + 0.15 * dom_sub + 0.15 * mileage_sub
 
     return DealScoreResult(
         score=round(raw),

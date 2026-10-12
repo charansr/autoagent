@@ -20,11 +20,13 @@ class ListingRecord:
     status: str | None
     scraped_at: object | None
 
+
 class ListingRepository:
     """
     Owns ALL SQL that touches the listings table.
     Nothing outside this class writes SQL against listings.
     """
+
     def __init__(self, pool: asyncpg.Pool):
         # The pool is injected in — this class doesn't create it.
         # This is dependency injection: the caller decides which pool to use.
@@ -36,17 +38,23 @@ class ListingRepository:
         Returns None if this listing has never been seen before.
         """
         async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT * FROM listings WHERE url_hash = $1",
-                url_hash
-            )
+            row = await conn.fetchrow("SELECT * FROM listings WHERE url_hash = $1", url_hash)
         if row is None:
             return None
         return ListingRecord(**dict(row))
-    
-    async def create(self, platform: str, title: str, price: float,
-                     year: int, make: str, model: str,
-                     mileage: int, description: str, url: str) -> ListingRecord:
+
+    async def create(
+        self,
+        platform: str,
+        title: str,
+        price: float,
+        year: int,
+        make: str,
+        model: str,
+        mileage: int,
+        description: str,
+        url: str,
+    ) -> ListingRecord:
         """
         Inserts a new listing. Returns the created record including
         the DB-generated id so the caller can reference it downstream.
@@ -61,9 +69,14 @@ class ListingRepository:
                 ON CONFLICT (url_hash) DO UPDATE SET scraped_at = now()
                 RETURNING *
                 """,
-                url_hash, platform, title, price, year, make, model, mileage, description
+                url_hash,
+                platform,
+                title,
+                price,
+                year,
+                make,
+                model,
+                mileage,
+                description,
             )
         return ListingRecord(**dict(row))
-    
-    
-    

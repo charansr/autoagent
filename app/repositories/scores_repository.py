@@ -47,7 +47,9 @@ class ScoresRepository:
             deal_score=float(row["deal_score"]) if row["deal_score"] is not None else None,
             risk_score=float(row["risk_score"]) if row["risk_score"] is not None else None,
             monthly_cost=float(row["monthly_cost"]) if row["monthly_cost"] is not None else None,
-            score_components_json=json.loads(row["score_components_json"]) if row["score_components_json"] else None,
+            score_components_json=json.loads(row["score_components_json"])
+            if row["score_components_json"]
+            else None,
         )
 
     async def update_explain_json(self, listing_id: str, explain_json: dict) -> None:
@@ -77,6 +79,8 @@ class ScoresRepository:
             deal_score=float(row["deal_score"]) if row["deal_score"] is not None else None,
             risk_score=float(row["risk_score"]) if row["risk_score"] is not None else None,
             monthly_cost=float(row["monthly_cost"]) if row["monthly_cost"] is not None else None,
-            score_components_json=json.loads(row["score_components_json"]) if row["score_components_json"] else None,
+            score_components_json=json.loads(row["score_components_json"])
+            if row["score_components_json"]
+            else None,
             explain_json=json.loads(row["explain_json"]) if row["explain_json"] else None,
         )

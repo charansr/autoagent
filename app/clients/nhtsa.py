@@ -25,26 +25,26 @@ class VehicleSpecs:
     trim: str | None
     engine: str | None
     transmission: str | None
-    vehicle_class: str | None    # e.g. "Passenger Car", "Truck" — used by insurance estimate
-    decoded: bool = True            # False when VIN decode failed or timed out
+    vehicle_class: str | None  # e.g. "Passenger Car", "Truck" — used by insurance estimate
+    decoded: bool = True  # False when VIN decode failed or timed out
 
 
 @dataclass
 class Complaint:
     component: str | None
-    summary: str                    # free-text narrative — fed into RAG corpus
+    summary: str  # free-text narrative — fed into RAG corpus
     mileage: int | None
 
 
 @dataclass
 class VinReport:
-    vin_or_ymm: str                 # VIN if available, else "make/model/year"
+    vin_or_ymm: str  # VIN if available, else "make/model/year"
     recalls: list[dict] = field(default_factory=list)
     complaints: list[Complaint] = field(default_factory=list)
     open_recall_count: int = 0
     closed_recall_count: int = 0
     complaint_count: int = 0
-    data_available: bool = True     # False when NHTSA timed out or returned nothing
+    data_available: bool = True  # False when NHTSA timed out or returned nothing
 
 
 class NHTSAClient:
@@ -98,9 +98,17 @@ class NHTSAClient:
             # Return a degraded object rather than crashing.
             # The scoring engine checks decoded=False and marks
             # the score "estimated (no VIN data)".
-            return VehicleSpecs(vin=vin, year=None, make=None, model=None,
-                                trim=None, engine=None, transmission=None,
-                                vehicle_class=None, decoded=False)
+            return VehicleSpecs(
+                vin=vin,
+                year=None,
+                make=None,
+                model=None,
+                trim=None,
+                engine=None,
+                transmission=None,
+                vehicle_class=None,
+                decoded=False,
+            )
 
     async def get_complaints(self, make: str, model: str, year: int) -> list[Complaint]:
         # NHTSA complaints API returns all owner-filed complaints for a YMM.

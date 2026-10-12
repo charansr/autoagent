@@ -7,23 +7,23 @@ from datetime import date
 # ANNUAL_LOAN_RATE: Federal Reserve average used car loan rate (as of 2025).
 # GAS_PRICE: National average per gallon (EIA, updated monthly in v2).
 # ---------------------------------------------------------------------------
-ANNUAL_LOAN_RATE = 0.0850       # 8.50% — Fed avg used car rate, 2025
-GAS_PRICE_PER_GALLON = 3.50     # national average, USD
+ANNUAL_LOAN_RATE = 0.0850  # 8.50% — Fed avg used car rate, 2025
+GAS_PRICE_PER_GALLON = 3.50  # national average, USD
 
 # Insurance base monthly rate by vehicle class.
 # Seeded from public rate factor tables. This is an estimate, not a quote.
 # vehicle_class strings match what NHTSA vPIC returns in the "Body Class" field.
 INSURANCE_BASE_RATE: dict[str, float] = {
-    "Sedan/Saloon":             120.0,
+    "Sedan/Saloon": 120.0,
     "Sport Utility Vehicle (SUV) / Multi-Purpose Vehicle (MPV)": 140.0,
-    "Pickup":                   130.0,
+    "Pickup": 130.0,
     "Hatchback/Liftback/Notchback": 115.0,
-    "Convertible/Cabriolet":    150.0,
-    "Coupe":                    145.0,
-    "Van":                      125.0,
-    "Wagon":                    120.0,
+    "Convertible/Cabriolet": 150.0,
+    "Coupe": 145.0,
+    "Van": 125.0,
+    "Wagon": 120.0,
 }
-INSURANCE_BASE_RATE_DEFAULT = 130.0     # fallback when vehicle_class is unknown
+INSURANCE_BASE_RATE_DEFAULT = 130.0  # fallback when vehicle_class is unknown
 
 # Insurance multiplier by user age bracket.
 # Younger drivers pay more — this is the actuarial age factor.
@@ -33,7 +33,7 @@ AGE_FACTOR: dict[str, float] = {
     "35-44": 1.0,
     "45-54": 0.95,
     "55-64": 0.95,
-    "65+":   1.05,
+    "65+": 1.05,
 }
 AGE_FACTOR_DEFAULT = 1.0
 
@@ -41,34 +41,34 @@ AGE_FACTOR_DEFAULT = 1.0
 # Key is (make, model) — year ignored in v1 (not enough granularity in seed data).
 # v2 replaces this with RepairPal per-YMM API data.
 MAINTENANCE_ANNUAL: dict[tuple[str, str], float] = {
-    ("Honda",      "Civic"):          400.0,
-    ("Toyota",     "Camry"):          400.0,
-    ("Ford",       "F-150"):          700.0,
-    ("Chevrolet",  "Silverado 1500"): 700.0,
-    ("Honda",      "Accord"):         450.0,
-    ("Toyota",     "Corolla"):        380.0,
-    ("Nissan",     "Altima"):         500.0,
-    ("Chevrolet",  "Corvette"):       650.0,
+    ("Honda", "Civic"): 400.0,
+    ("Toyota", "Camry"): 400.0,
+    ("Ford", "F-150"): 700.0,
+    ("Chevrolet", "Silverado 1500"): 700.0,
+    ("Honda", "Accord"): 450.0,
+    ("Toyota", "Corolla"): 380.0,
+    ("Nissan", "Altima"): 500.0,
+    ("Chevrolet", "Corvette"): 650.0,
 }
-MAINTENANCE_ANNUAL_DEFAULT = 550.0      # fallback for unknown YMMs
+MAINTENANCE_ANNUAL_DEFAULT = 550.0  # fallback for unknown YMMs
 
 # Annual depreciation rate by vehicle age.
 # Approximates KBB depreciation curves from public data.
 # Year 1 loses 20%, year 2 loses 15%, etc. Older cars depreciate slowly.
 DEPRECIATION_RATE: dict[int, float] = {
-    1:  0.20,
-    2:  0.15,
-    3:  0.12,
-    4:  0.10,
-    5:  0.10,
+    1: 0.20,
+    2: 0.15,
+    3: 0.12,
+    4: 0.10,
+    5: 0.10,
 }
-DEPRECIATION_RATE_DEFAULT_MIDDLE = 0.07    # years 6–10
-DEPRECIATION_RATE_DEFAULT_OLD    = 0.04    # years 11+
+DEPRECIATION_RATE_DEFAULT_MIDDLE = 0.07  # years 6–10
+DEPRECIATION_RATE_DEFAULT_OLD = 0.04  # years 11+
 
 
 def _depreciation_rate(vehicle_age: int) -> float:
     if vehicle_age <= 0:
-        return DEPRECIATION_RATE[1]   # brand new (age 0) uses year-1 rate
+        return DEPRECIATION_RATE[1]  # brand new (age 0) uses year-1 rate
     if vehicle_age in DEPRECIATION_RATE:
         return DEPRECIATION_RATE[vehicle_age]
     if vehicle_age <= 10:
@@ -93,7 +93,7 @@ def monthly_cost(
     vehicle_class: str | None,
     make: str,
     model: str,
-    user_monthly_miles: float = 1200.0,     # default if user hasn't set it
+    user_monthly_miles: float = 1200.0,  # default if user hasn't set it
     user_age_bracket: str | None = None,
     annual_rate: float = ANNUAL_LOAN_RATE,
     gas_price: float = GAS_PRICE_PER_GALLON,
@@ -192,11 +192,7 @@ def monthly_cost(
     depreciation_monthly = (listing_price * rate) / 12
 
     total = (
-        loan_payment
-        + fuel_cost
-        + insurance_monthly
-        + maintenance_monthly
-        + depreciation_monthly
+        loan_payment + fuel_cost + insurance_monthly + maintenance_monthly + depreciation_monthly
     )
 
     return MonthlyCostResult(
