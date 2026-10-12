@@ -1,6 +1,6 @@
 import pytest
-from scoring.cost import monthly_cost, MonthlyCostResult, ANNUAL_LOAN_RATE
 
+from scoring.cost import ANNUAL_LOAN_RATE, monthly_cost
 
 # ---------------------------------------------------------------------------
 # Happy path

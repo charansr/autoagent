@@ -1,11 +1,10 @@
 import re
-from typing import Optional
-from pydantic import BaseModel, Field, field_validator
-from openai import AsyncOpenAI
+
 from langsmith.wrappers import wrap_openai
+from openai import AsyncOpenAI
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import Settings
-
 
 # ---------------------------------------------------------------------------
 # ExtractionResult — the Pydantic schema OpenAI must fill in.
@@ -26,7 +25,7 @@ class ExtractionResult(BaseModel):
     # Optional because many Craigslist listings don't include a VIN.
     # The validator rejects strings that don't match the pattern so a
     # hallucinated "VIN" like "unknown" never reaches the scoring engine.
-    vin: Optional[str] = Field(
+    vin: str | None = Field(
         default=None,
         description=(
             "The 17-character Vehicle Identification Number if present in the text. "
@@ -51,7 +50,7 @@ class ExtractionResult(BaseModel):
     # owner_count and its confidence are separate fields.
     # Confidence < 0.7 means the Risk Score excludes this sub-score and
     # redistributes its weight — the PRD scoring formula requires this.
-    owner_count: Optional[int] = Field(
+    owner_count: int | None = Field(
         default=None,
         ge=1,
         le=5,
@@ -71,7 +70,7 @@ class ExtractionResult(BaseModel):
     # accident_mentioned is binary — the scoring engine applies a fixed
     # penalty (accident_sub = 20) or bonus (accident_sub = 100).
     # If confidence < 0.7 the sub-score is excluded entirely.
-    accident_mentioned: Optional[bool] = Field(
+    accident_mentioned: bool | None = Field(
         default=None,
         description=(
             "True if the listing mentions any accident history, salvage title, "
@@ -88,17 +87,17 @@ class ExtractionResult(BaseModel):
 
     # YMM fallback — if the listing has no VIN, the scoring engine uses
     # year/make/model to query NHTSA and market comps instead.
-    year: Optional[int] = Field(
+    year: int | None = Field(
         default=None,
         ge=1900,
         le=2100,
         description="Model year of the vehicle as a 4-digit integer.",
     )
-    make: Optional[str] = Field(
+    make: str | None = Field(
         default=None,
         description="Manufacturer name, e.g. 'Honda', 'Toyota'. Standardise capitalisation.",
     )
-    model: Optional[str] = Field(
+    model: str | None = Field(
         default=None,
         description="Model name, e.g. 'Civic', 'Camry'. Exclude trim level.",
     )

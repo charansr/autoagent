@@ -5,9 +5,10 @@ Run from the project root:
 """
 import asyncio
 import random
-from app.config import get_settings
+
 import asyncpg
 
+from app.config import get_settings
 
 # 5 YMM (Year / Make / Model) combos — 4 comps each = 20 rows total.
 # These are realistic used-car combinations that the Deal Score engine

@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from typing import Optional
+
 import asyncpg
 
 
@@ -8,11 +8,11 @@ import asyncpg
 class ScoreRecord:
     id: str
     listing_id: str
-    deal_score: Optional[float]
-    risk_score: Optional[float]
-    monthly_cost: Optional[float]
-    score_components_json: Optional[dict]
-    explain_json: Optional[dict] = None
+    deal_score: float | None
+    risk_score: float | None
+    monthly_cost: float | None
+    score_components_json: dict | None
+    explain_json: dict | None = None
 
 
 class ScoresRepository:
@@ -22,9 +22,9 @@ class ScoresRepository:
     async def create(
         self,
         listing_id: str,
-        deal_score: Optional[float],
-        risk_score: Optional[float],
-        monthly_cost: Optional[float],
+        deal_score: float | None,
+        risk_score: float | None,
+        monthly_cost: float | None,
         score_components_json: dict,
     ) -> ScoreRecord:
         async with self._pool.acquire() as conn:
@@ -58,7 +58,7 @@ class ScoresRepository:
                 listing_id,
             )
 
-    async def get_by_listing_id(self, listing_id: str) -> Optional[ScoreRecord]:
+    async def get_by_listing_id(self, listing_id: str) -> ScoreRecord | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 """

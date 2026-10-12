@@ -1,15 +1,14 @@
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
 class RiskScoreResult:
     score: int
     recall_sub: float
-    complaint_sub: Optional[float]      # None if excluded
-    owner_sub: Optional[float]          # None if excluded (low LLM confidence)
-    accident_sub: Optional[float]       # None if excluded (low LLM confidence)
-    rag_sub: Optional[float]            # None if excluded (Phase 3 — not built yet)
+    complaint_sub: float | None      # None if excluded
+    owner_sub: float | None          # None if excluded (low LLM confidence)
+    accident_sub: float | None       # None if excluded (low LLM confidence)
+    rag_sub: float | None            # None if excluded (Phase 3 — not built yet)
     excluded: list[str] = field(default_factory=list)   # names of excluded sub-scores
 
 
@@ -24,12 +23,12 @@ def risk_score(
     complaint_count: int,
     ymm_avg_complaint_count: float,
     # LLM extraction
-    owner_count: Optional[int],
+    owner_count: int | None,
     owner_count_confidence: float,
-    accident_mentioned: Optional[bool],
+    accident_mentioned: bool | None,
     accident_confidence: float,
     # RAG reliability score — None until Phase 3
-    rag_reliability_score: Optional[float] = None,
+    rag_reliability_score: float | None = None,
 ) -> RiskScoreResult:
 
     # -----------------------------------------------------------------------

@@ -1,27 +1,28 @@
 import asyncio
 import hashlib
 import statistics
-from typing import Optional
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
+
 from app.clients.nhtsa import NHTSAClient
-from app.services.llm import LLMService
+from app.dependencies import (
+    get_embedding_repo,
+    get_listing_repo,
+    get_llm_service,
+    get_market_comps_repo,
+    get_nhtsa_client,
+    get_scores_repo,
+)
+from app.limiter import limiter
+from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.scores_repository import ScoresRepository
-from app.repositories.embedding_repository import EmbeddingRepository
-from app.dependencies import (
-    get_listing_repo,
-    get_market_comps_repo,
-    get_nhtsa_client,
-    get_llm_service,
-    get_scores_repo,
-    get_embedding_repo,
-)
-from app.limiter import limiter
+from app.services.llm import LLMService
+from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
 from scoring.risk_score import risk_score
-from scoring.cost import monthly_cost
 
 router = APIRouter()
 
@@ -70,7 +71,7 @@ class ListingPayload(BaseModel):
     description: str = Field(..., description="Full listing description text")
     days_on_market: int = Field(default=0, ge=0, description="Days since listing was posted")
     user_monthly_miles: float = Field(default=1200.0, description="User's estimated monthly mileage")
-    user_age_bracket: Optional[str] = Field(default=None, description="User age bracket, e.g. '25-34'")
+    user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
 
 
 @router.post("/api/v1/analyze")
@@ -126,7 +127,7 @@ async def analyze_listing(
         year=listing.year,
         query_embedding=query_embedding,
     )
-    rag_reliability_score: Optional[float] = None
+    rag_reliability_score: float | None = None
     if rag_chunks:
         rag_reliability_score = await llm.score_reliability(
             rag_chunks, listing.make, listing.model, listing.year

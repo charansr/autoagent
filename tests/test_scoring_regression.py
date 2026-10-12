@@ -8,10 +8,10 @@ causes a case to fall outside its range, the test fails and blocks the merge.
 Run with: pytest tests/test_scoring_regression.py -v
 """
 import pytest
+
+from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
 from scoring.risk_score import risk_score
-from scoring.cost import monthly_cost
-
 
 # ---------------------------------------------------------------------------
 # Helpers

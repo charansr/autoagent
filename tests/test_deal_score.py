@@ -1,6 +1,4 @@
-import pytest
-from scoring.deal_score import deal_score, DealScoreResult
-
+from scoring.deal_score import deal_score
 
 # Reusable comp lists used across tests.
 LOCAL_COMPS    = [10000, 12000, 14000, 15000, 16000, 18000, 20000]

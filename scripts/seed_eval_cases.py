@@ -14,9 +14,10 @@ Run from the project root:
 """
 import asyncio
 import json
-from app.config import get_settings
+
 import asyncpg
 
+from app.config import get_settings
 
 EVAL_CASES = [
     # ------------------------------------------------------------------

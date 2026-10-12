@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional
+
 import asyncpg
 
 
@@ -10,8 +10,8 @@ class MarketComp:
     model: str
     year: int
     price: float
-    mileage_bucket: Optional[int]
-    geo_hash: Optional[str]
+    mileage_bucket: int | None
+    geo_hash: str | None
 
 
 class MarketCompsRepository:

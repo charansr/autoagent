@@ -177,7 +177,7 @@ async def insert_batch(
             chunk.get("year_max"),
             chunk.get("tags") or [],        # asyncpg serialises Python list → text[]
         )
-        for chunk, embedding in zip(chunks, embeddings)
+        for chunk, embedding in zip(chunks, embeddings, strict=True)
     ]
     # Supabase sets default_transaction_read_only=on at the database level
     # when storage exceeds the free tier limit. An explicit in-session SET
