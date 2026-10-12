@@ -24,6 +24,7 @@ from app.repositories.scores_repository import ScoresRepository
 from app.services.llm import LLMService
 from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
+from scoring.reliability import reliability_subscore
 from scoring.risk_score import risk_score
 
 router = APIRouter()
@@ -130,7 +131,7 @@ async def analyze_listing(
     # --- RAG reliability lookup (sequential — depends on query_embedding) ---
     # EmbeddingRepository.search() applies a metadata pre-filter (make/model/year)
     # before the vector scan, so we never surface complaints about a different car.
-    # If the top chunk's similarity is below 0.75, search() returns [] — meaning
+    # If the top chunk's similarity is below the similarity threshold, search() returns [] — meaning
     # the corpus has no reliable data for this YMM. In that case rag_reliability_score
     # stays None and risk_score() redistributes its 25% weight to the other sub-scores.
     rag_chunks = await embedding_repo.search(
@@ -141,9 +142,11 @@ async def analyze_listing(
     )
     rag_reliability_score: float | None = None
     if rag_chunks:
-        rag_reliability_score = await llm.score_reliability(
+        signals = await llm.extract_reliability_signals(
             rag_chunks, listing.make, listing.model, listing.year, endpoint=EP, user_id=user_id
         )
+        if signals is not None:
+            rag_reliability_score = reliability_subscore(signals, len(complaints))
 
     # --- VIN decode (sequential — depends on features.vin) ---
     vehicle_specs = None
