@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,12 @@ class Settings(BaseSettings):
     # Minimum cosine similarity for a retrieved chunk to count as reliable.
     SIMILARITY_THRESHOLD: float = 0.60
 
+    # LangSmith reads these straight from os.environ, so get_settings() exports them
+    # (pydantic-settings doesn't populate os.environ from .env on its own).
+    LANGCHAIN_TRACING_V2: str | None = None
+    LANGCHAIN_API_KEY: str | None = None
+    LANGCHAIN_PROJECT: str | None = None
+
     @property
     def jwks_url(self) -> str:
         return f"{self.SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json"
@@ -30,4 +37,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    for name in ("LANGCHAIN_TRACING_V2", "LANGCHAIN_API_KEY", "LANGCHAIN_PROJECT"):
+        if (value := getattr(settings, name)) is not None:
+            os.environ.setdefault(name, value)
+    return settings
