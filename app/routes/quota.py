@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from limits import parse
 from pydantic import BaseModel
 
-from app.dependencies import _utcnow
+from app.dependencies import _utcnow, get_current_user_id
 from app.limiter import ANALYZE_LIMIT, limiter
 from app.routes.analyze import analyze_listing
 
@@ -20,7 +20,7 @@ class QuotaResponse(BaseModel):
 
 
 @router.get("/api/v1/quota", response_model=QuotaResponse)
-async def get_quota(request: Request):
+async def get_quota(request: Request, _user_id: str = Depends(get_current_user_id)):
     item = parse(ANALYZE_LIMIT)
     # Same (key, scope) slowapi uses when it counts /analyze hits.
     scope = f"{analyze_listing.__module__}.{analyze_listing.__name__}"

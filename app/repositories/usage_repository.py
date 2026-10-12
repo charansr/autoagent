@@ -19,12 +19,14 @@ class UsageRepository:
         completion_tokens: int,
         cost_usd: float,
     ) -> None:
+        # user_id is looked up rather than passed straight in: a Supabase user who hasn't
+        # onboarded has no users row, and the FK would drop the row (and its cost) entirely.
         async with self._pool.acquire() as conn:
             await conn.execute(
                 """
                 INSERT INTO llm_usage
                     (user_id, endpoint, model, prompt_tokens, completion_tokens, cost_usd)
-                VALUES ($1, $2, $3, $4, $5, $6)
+                VALUES ((SELECT id FROM users WHERE id = $1::uuid), $2, $3, $4, $5, $6)
                 """,
                 user_id,
                 endpoint,

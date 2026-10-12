@@ -157,6 +157,7 @@ def client(usage):
     app.state.settings = make_settings(DAILY_LLM_BUDGET_USD=10.0)
     app.include_router(listings_router)
     app.include_router(quota_router)
+    app.dependency_overrides[deps.get_current_user_id] = lambda: "user-1"
     app.dependency_overrides[deps.get_listing_repo] = FakeListings
     app.dependency_overrides[deps.get_scores_repo] = FakeScores
     return TestClient(app)
@@ -213,3 +214,31 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
 
 def test_judge_model_is_priced():
     assert make_settings().cost_usd("gpt-4.1-nano", 1_000_000, 0) == pytest.approx(0.10)
+
+
+# --- auth -------------------------------------------------------------------
+
+
+def test_all_four_endpoints_reject_requests_without_a_token():
+    c = client(FakeUsage())
+    from app.routes.analyze import router as analyze_router
+    from app.routes.explain import router as explain_router
+
+    c.app.include_router(analyze_router)
+    c.app.include_router(explain_router)
+    del c.app.dependency_overrides[deps.get_current_user_id]  # real JWT dependency
+    calls = [
+        c.get("/api/v1/quota"),
+        c.get("/api/v1/listings/l1"),
+        c.post("/api/v1/listings/l1/explain"),
+        c.post("/api/v1/analyze", json={}),
+    ]
+    assert [r.status_code for r in calls] == [401, 401, 401, 401]
+
+
+def test_bad_token_is_rejected_with_401():
+    c = client(FakeUsage())
+    del c.app.dependency_overrides[deps.get_current_user_id]
+    c.app.state.jwks = {"keys": []}
+    r = c.get("/api/v1/quota", headers={"Authorization": "Bearer not-a-jwt"})
+    assert r.status_code == 401

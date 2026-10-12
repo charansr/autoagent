@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from app.dependencies import get_llm_service, get_scores_repo, require_llm_budget
+from app.dependencies import (
+    get_current_user_id,
+    get_llm_service,
+    get_scores_repo,
+    require_llm_budget,
+)
 from app.repositories.scores_repository import ScoresRepository
 from app.services.llm import LLMService
 
@@ -11,6 +16,7 @@ router = APIRouter()
 async def explain_listing(
     request: Request,
     listing_id: str,
+    user_id: str = Depends(get_current_user_id),
     scores_repo: ScoresRepository = Depends(get_scores_repo),
     llm: LLMService = Depends(get_llm_service),
 ):
@@ -45,7 +51,9 @@ async def explain_listing(
 
     await require_llm_budget(request)  # only the uncached path spends money
     explanation = await llm.generate_explanation(
-        score_record.score_components_json, endpoint="/api/v1/listings/{id}/explain"
+        score_record.score_components_json,
+        endpoint="/api/v1/listings/{id}/explain",
+        user_id=user_id,
     )
 
     # --- Persist and return ---
