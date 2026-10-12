@@ -1,8 +1,30 @@
 # PROGRESS
 
-Status: Phases 0–2 merged to `main` (Checkpoint 2 approved 2026-10-12). Phase 3 (copilot backend) built on branch `phase-3-copilot-backend`; Checkpoint 3 pending.
+Status: Phases 0–3 merged to `main`, plus the Phase 3 hardening branch `phase-3-hardening` (latency, per-user rate limit, `/explain` fix, model tiers, seller-draft gates). Phase 4 not started; it starts only on Charan's go.
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
+
+## Copilot latency + rate limit (post-Phase 3, branch `phase-3-hardening`)
+
+- **Seller-draft gates (done).** Phase 3 open issue 2 (the model sometimes wrote its own draft): (1) `wants_draft(question)` (regex in `copilot_agent.py`) forces the first model call to use `tool_choice` = `seller_drafter`, so the model cannot skip the tool; (2) when the tool succeeds its `body` is streamed and returned verbatim and the model is not called again, so it cannot reword the Python-computed counter-offer (PRD 7.5). If the tool errors, the loop falls back to the unforced model. Why not a prompt rule: prompts are requests, `tool_choice` is enforced by the API. Known limit: the regex is a heuristic (a phrasing it misses just falls back to the old behaviour). `LLMService.chat_stream` gained a `tool_choice` argument. Tests: 10 new in `tests/test_copilot.py` (121 unit tests total); live smoke test confirms the real API honours the forced call.
+
+- **Per-user /chat limit (Charan chose option B).** 30 messages/hour and 150/day, counted from `copilot_turns` (role=user) so there is no new counter store; 429 `{error, reset_at}` where reset_at = oldest message in the window + window. `require_chat_quota` in `app/dependencies.py`, `CopilotRepository.user_message_window`, `CHAT_LIMIT_PER_HOUR/DAY` in settings. Tested with fakes and against the real DB (`tests/test_copilot_repos.py`, which also covers the three Phase 3 repos' SQL: all pass).
+- **Latency benchmark** (`scripts/bench_latency.py`, canned tool results, median of 3 runs, one full copilot turn = model/tool loop until the answer; spend logged to `llm_usage` as `bench:latency`). Result:
+
+  | model | turn time | $/turn | tools called? |
+  |---|---|---|---|
+  | gpt-5-nano (current default effort) | 19.0 s | 0.0014 | yes |
+  | gpt-5-nano, effort low | 4.8-7.4 s | 0.0003-0.0005 | yes |
+  | gpt-5-nano, effort minimal | 2.7 s | 0.0002 | **no (skipped both tools, answered from the scorecard only)** |
+  | gpt-5.4-nano | 2.9 s | 0.0006 | yes |
+  | gpt-5.4-mini | 2.1-2.6 s | 0.0020 | yes |
+  | gpt-4.1-mini | 2.2 s | 0.0009 | yes |
+  | gpt-4.1-nano | 2.7 s | 0.0003 | not checked |
+
+  Cause: gpt-5-nano is a reasoning model; default effort spends about 3,000 hidden reasoning tokens per turn (6 s before the first token). Non-reasoning models start in about 1 s. The 75 s seen earlier was two turns with real tools and longer outputs. `gpt-6-luna` cannot be used here: chat completions rejects function tools with its reasoning setting (it would need the Responses API). Prices for 5.4-nano/5.4-mini/4.1-mini/luna are third-party-reported; verify before relying on them. **Decided:** Charan set `LLM_MODEL_FULL=gpt-5.4-nano` in `.env`; price added to `Settings.LLM_PRICES`. Live smoke test: 2 turns in 20.6 s total (was about 75 s), tools called, answers grounded. `LLM_MODEL_MINI` stays `gpt-5-nano`.
+- **Mini-tier benchmark** (`scripts/bench_mini.py`, real gateway methods, median of 2; seconds for extract / reliability / explain / draft): gpt-5-nano default 8.9 / 14.4 / 29.8 / 3.8; nano low 3.2 / 5.7 / 4.6 / 1.9; nano minimal 1.1 / 1.1 / 2.7 / 1.4; gpt-5.4-nano 1.6 / 1.2 / 2.8 / 1.2; gpt-4.1-nano 1.0 / 1.0 / 3.2 / 0.8; gpt-4.1-mini 1.1 / 1.0 / 2.4 / 0.9; gpt-5.4-mini 1.2 / 1.1 / 2.8 / 0.9. Extraction (VIN, owners, accident) was identical across all models. Reliability signals differed a lot on the same 8 Camry complaints: nano minimal returned all zeros (ignored the excerpts), 5.4-nano returned confidence 0.42 (below the 0.5 cutoff, so the sub-score would be dropped), gpt-5-nano rated everything 3 (harshest); 4.1-mini and 5.4-mini gave moderate, confident ratings. No ground truth, so this is a sanity check, not an accuracy measurement. **Bug found and fixed:** `/explain` always 400'd on gpt-5 models (`max_tokens` and `temperature` unsupported); params removed, guarded by a test. **Decided:** Charan set `LLM_MODEL_MINI=gpt-4.1-mini`; price added to `Settings.LLM_PRICES` ($0.40/$1.60 per 1M, third-party-reported; verify). It shifts reliability signals for new vehicles; signals already cached keep old values for 30 days. After the switch: `make check` green (111 unit tests), `pytest -m integration` 4/4 pass (RAG eval gate, copilot smoke, repo SQL). Exact RAG scores not captured this run (needs `-s`).
+- **Jev (TypeSafe AI)** looked at: a transformer classifier returning probabilities over developer-defined options (Choice / Score / yes-no), not a text generator; waitlist at launch. Cannot replace the copilot. Possible fit: the structured-signal extraction (reliability signals) that feeds our deterministic scores, but its text-injection weakness and a new vendor dependency make it a "Later" item, not a swap.
+- **Later (UI, Phase 4/5):** show a "thinking..." state in the sidebar/web copilot from the moment the message is sent until the first token, and a visible "using market_pricing..." line from the `tool_start`/`tool_end` SSE events. Do this when building CopilotDrawer.
 
 ## Phase 3 — Copilot backend (built; Checkpoint 3 pending Charan's approval)
 
@@ -14,7 +36,7 @@ Running log, newest first. Format per task: what, why, connections, files, open 
 - **Seller draft rules (PRD §7.5).** Counter-offer is computed in Python (`plan_draft`): only if Deal Score < 60, comps exist and market average < asking price; rounded to $50; the LLM is told the exact figure. No VIN in the description → the draft asks for it. Craigslist → `mailto:` payload (no recipient: Craigslist relays mail), Cars.com → copyable text. Never sent.
 - **Tests.** `tests/test_copilot.py` (19, scripted fake chat model, no network): tool→answer event order, tools read real data, loop stop, round cap, bad args, unknown tool, gateway delta assembly, heartbeat, SSE persistence/history, error event, 404/503, draft rules, compare, feedback ownership, save, cursor paging. `tests/test_copilot_integration.py` is the live smoke test. 108+ unit tests, `make check` green.
 - **Live run.** 2-turn session on a seeded listing: about $0.007 total, about 75 s for both turns (gpt-5-nano reasoning is slow; the first token takes seconds). Seed data is removed afterwards.
-- **Open / known:** (1) text the model writes before a tool call is also streamed, so the UI will see it concatenated with the final answer; (2) `/seller-draft` and the tool share one code path, but the model sometimes writes its own draft instead of calling `seller_drafter`; (3) latency; (4) tests for the real SQL in the three new repos are not written (they are only exercised by faked unit tests and the smoke test, which covers `copilot_turns` only); (5) no per-user rate limit on `/chat` beyond the $5/day budget.
+- **Open / known (items 3 and 5 and the SQL gap in 4 are resolved by the hardening entry above):** (1) text the model writes before a tool call is also streamed, so the UI will see it concatenated with the final answer; (2) fixed by the seller-draft gates (see hardening entry); (3) latency; (4) tests for the real SQL in the three new repos are not written (they are only exercised by faked unit tests and the smoke test, which covers `copilot_turns` only); (5) no per-user rate limit on `/chat` beyond the $5/day budget.
 
 ## Phase 2 — Finish and harden RAG (done; Checkpoint 2 pending Charan's approval; merged to `main`)
 

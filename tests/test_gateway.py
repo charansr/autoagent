@@ -243,3 +243,21 @@ def test_bad_token_is_rejected_with_401():
     c.app.state.jwks = {"keys": []}
     r = c.get("/api/v1/quota", headers={"Authorization": "Bearer not-a-jwt"})
     assert r.status_code == 401
+
+
+async def test_explanation_sends_no_params_that_gpt5_models_reject():
+    # gpt-5 family 400s on max_tokens and on any temperature but the default, which silently
+    # broke /explain; mocks never saw it because they ignored kwargs.
+    seen = {}
+
+    class Completions:
+        async def create(self, **kw):
+            seen.update(kw)
+            msg = SimpleNamespace(content="ok")
+            usage = SimpleNamespace(prompt_tokens=1, completion_tokens=1)
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=usage)
+
+    svc = LLMService(make_settings(), FakeUsage())
+    svc._client = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
+    await svc.generate_explanation({})
+    assert not {"max_tokens", "temperature"} & seen.keys()

@@ -109,3 +109,24 @@ async def require_llm_budget(request: Request) -> None:
         )
     if spent >= 0.8 * budget:
         logger.warning("LLM spend $%.2f is over 80%% of the $%.2f daily budget", spent, budget)
+
+
+async def require_chat_quota(
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    repo: CopilotRepository = Depends(get_copilot_repo),
+) -> None:
+    """Per-user /chat limit (hourly and daily), 429 with reset_at. The global budget breaker
+    protects total spend; this stops one user from using all of it."""
+    s = request.app.state.settings
+    for window, limit in (
+        (timedelta(hours=1), s.CHAT_LIMIT_PER_HOUR),
+        (timedelta(days=1), s.CHAT_LIMIT_PER_DAY),
+    ):
+        count, oldest = await repo.user_message_window(user_id, window)
+        if count >= limit:
+            reset_at = (oldest + window).isoformat()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={"error": "chat limit reached", "reset_at": reset_at},
+            )

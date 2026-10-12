@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta
 
 import asyncpg
 
@@ -64,3 +65,18 @@ class CopilotRepository:
                 user_id,
             )
         return str(row) if row else None
+
+    async def user_message_window(
+        self, user_id: str, window: timedelta
+    ) -> tuple[int, datetime | None]:
+        """How many messages the user sent in the last `window`, and when the oldest of them was
+        sent (it leaves the window first, so it gives the rate limiter's reset time). Counting
+        copilot_turns avoids a second counter store (rule 11); served by the user_id index."""
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT count(*) AS n, min(created_at) AS oldest FROM copilot_turns "
+                "WHERE user_id = $1::uuid AND role = 'user' AND created_at > now() - $2::interval",
+                user_id,
+                window,
+            )
+        return row["n"], row["oldest"]
