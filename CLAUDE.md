@@ -84,7 +84,7 @@ Known gaps, scheduled in BUILD_PLAN.md:
 - **Git.**
   - Each phase gets a branch (`phase-N-short-name`) off `main`. Each feature gets a branch off the phase branch and a small PR back into it: one feature per PR.
   - Use conventional commit messages (`feat:`, `fix:`, `test:`, `chore:`, `docs:`).
-  - Commit very often: every test written, every test passing, every small refactor. Many tiny commits beat a few big ones.
+  - Commit very often: every test written, every test passing, every small refactor, every file or logical unit changed, and before switching tasks or running anything risky. If more than ~15 minutes or ~50 changed lines have passed since the last commit, stop and commit. Many tiny commits beat a few big ones; never leave a working tree dirty at the end of a turn.
   - After a feature PR merges into the phase branch, delete its branch locally and on the remote. Only `main` and the current phase branch should exist at rest.
   - Never force-push, push to `main`, or rewrite history. The phase branch merges to `main` only after Charan approves at a checkpoint.
 - **Secrets.** Never read, print, or commit `.env`. Keep `.env.example` complete, with a comment on where to get each value. If a needed key is missing, stop and tell Charan which one.
@@ -96,7 +96,7 @@ Known gaps, scheduled in BUILD_PLAN.md:
 
 - **Test first.** When asked to build a feature or do a task, first write a test that represents the intended end result, then work until it passes.
 - **Regression checks.** Before calling work done, run the relevant tests (`make check` for anything cross-cutting) to confirm changes are non-breaking.
-- **Periodic commits.** Commit at each meaningful checkpoint (e.g. test written, test passing), small and focused, rather than one big commit at the end.
+- **Periodic commits.** Commit at each meaningful step (test written, test passing, refactor done, doc updated), small and focused, one logical change per commit. A commit per file group beats one commit per feature. Check `git status` before ending every turn.
 
 ## Style
 

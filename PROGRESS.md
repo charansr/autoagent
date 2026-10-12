@@ -2,7 +2,21 @@
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
-## Phase 0 — Audit and hygiene (in progress; Checkpoint 0 pending)
+## Phase 1 — LLM gateway and cost guardrails (built and merged into the phase branch; Checkpoint 1 approved 2026-10-11, phase not yet merged to `main`)
+
+Branch `phase-1-llm-gateway`; everything landed through PR #12 (feature branch deleted). Phase 1 plan items 1–4 are all done.
+
+- **Gateway logging.** `LLMService(settings, usage_repo)` writes a `llm_usage` row after every chat/embedding call (user_id, endpoint, model, tokens, cost). Cost = tokens × per-model price from `Settings.LLM_PRICES`; unknown models use a pessimistic fallback so the breaker can't be blinded by a typo. A logging failure is logged, never raised. New `embed_batch`; `scripts/embed_chunks.py` and the RAG eval now go through the gateway. Files: `app/services/llm.py`, `app/repositories/usage_repository.py`, `app/config.py`.
+- **Circuit breaker.** `require_llm_budget` dependency sums today's (UTC) `llm_usage.cost_usd` via the `created_at` index; at or above `DAILY_LLM_BUDGET_USD` it returns 503 `{error, reset_at}`; warns at 80%. Called inside `/analyze` and `/explain` after the cache check, so free cache hits keep working at the cap. Why Postgres: no new infra (rule 11); Redis replaces the SUM in Phase 6.
+- **Endpoints.** `GET /api/v1/listings/{id}` (listing + scorecard + components + cached explanation), `GET /api/v1/quota` (per-IP `/analyze` window read from slowapi's storage, plus spend vs budget). `ANALYZE_LIMIT` shared between the decorator and `/quota`. Types regenerated.
+- **Tests.** `tests/test_gateway.py` (14): cost math, row written, logging failure tolerated, trips at budget, 80% warning, resets next UTC day, both new endpoints, cache hit served at the cap, 401 without a token on all four routes. 77 unit tests total, `make check` green. Set `asyncio_mode = auto` in `pytest.ini`.
+- **RAGAS judge spend.** RAGAS judge calls are captured by an httpx response hook in `tests/test_rag_eval.py` and flushed to `llm_usage` (endpoint `eval:ragas-judge`; `gpt-4.1-nano` priced in `LLM_PRICES`). Not exercised yet: it only runs in the paid eval.
+- **Auth.** `/analyze`, `/explain`, `/listings/{id}`, `/quota` now require a Supabase JWT (`get_current_user_id`); `user_id` flows into `llm_usage`. `UsageRepository.log` looks the user up so a not-yet-onboarded user is stored as NULL instead of failing the FK and losing the cost row. Verified against the real DB (smoke row inserted and removed). Per-IP limit kept as a backstop. Extension must send the token (Phase 4).
+- **Open:** (1) the RAGAS hook is unverified until the next `make eval`; (2) cost uses prompt/completion tokens only (reasoning tokens of gpt-5-nano are already inside completion_tokens).
+
+## Phase 0 — Audit and hygiene (done; Checkpoint 0 approved 2026-10-11)
+
+Decisions: `docs/` stays gitignored; similarity threshold stays 0.60; models stay `gpt-5-nano`; types stay in `packages/api-types/`.
 
 Branch `phase-0-hygiene`; one PR per item, merged into it.
 
