@@ -1,18 +1,16 @@
 """
 Pings the Supabase Postgres instance to keep it from auto-pausing.
 Run from the project root whenever you want:
-    python scripts/ping_supabase.py
+    PYTHONPATH=. python scripts/ping_supabase.py
 """
 import asyncio
-import os
-from dotenv import load_dotenv
+from app.config import get_settings
 import asyncpg
 
-load_dotenv()
 
 
 async def main():
-    database_url = os.environ["DATABASE_URL"]
+    database_url = get_settings().DATABASE_URL
     conn = await asyncpg.connect(database_url)
     try:
         await conn.fetchval("SELECT 1")

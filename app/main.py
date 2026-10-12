@@ -1,10 +1,9 @@
 from contextlib import asynccontextmanager
-import os
 import httpx
-from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from app.config import get_settings
 from app.limiter import limiter
 import asyncpg
 from app.clients.nhtsa import NHTSAClient
@@ -14,27 +13,25 @@ from app.routes.onboard import router as onboard_router
 from app.routes.me import router as me_router
 from app.routes.explain import router as explain_router
 
-# Limiter is created at module level so the route decorator in analyze.py
-# can import it. key_func=get_remote_address means the limit is per IP.
-load_dotenv()
-DATABASE_URL = os.environ["DATABASE_URL"]
-JWKS_URL = os.environ["SUPABASE_URL"]
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.pool = await asyncpg.create_pool(dsn=DATABASE_URL)
+    settings = get_settings()
+    app.state.settings = settings
+    app.state.pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL)
     async with httpx.AsyncClient() as client:
-        response = await client.get(JWKS_URL)
+        response = await client.get(settings.jwks_url)
         app.state.jwks = response.json()
     app.state.nhtsa = NHTSAClient()
-    app.state.llm = LLMService()
+    app.state.llm = LLMService(settings)
     yield
     await app.state.nhtsa.close()
     await app.state.pool.close()
 
 
 app = FastAPI(lifespan=lifespan)
+# Limiter is created at module level so the route decorator in analyze.py
+# can import it. key_func=get_remote_address means the limit is per IP.
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(analyze_router)

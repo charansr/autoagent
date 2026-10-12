@@ -10,15 +10,13 @@ computed values — they express intent. Tighten them in Phase 2 once the engine
 produces real numbers.
 
 Run from the project root:
-    python scripts/seed_eval_cases.py
+    PYTHONPATH=. python scripts/seed_eval_cases.py
 """
 import asyncio
 import json
-import os
-from dotenv import load_dotenv
+from app.config import get_settings
 import asyncpg
 
-load_dotenv()
 
 EVAL_CASES = [
     # ------------------------------------------------------------------
@@ -243,7 +241,7 @@ EVAL_CASES = [
 
 
 async def seed():
-    pool = await asyncpg.create_pool(dsn=os.environ["DATABASE_URL"])
+    pool = await asyncpg.create_pool(dsn=get_settings().DATABASE_URL)
     inserted = 0
 
     async with pool.acquire() as conn:
