@@ -1,0 +1,153 @@
+"""The copilot: a LangGraph ReAct loop (model -> tools -> model ...) over the gateway.
+
+We hand-build the graph instead of using a prebuilt agent so every model call goes through
+LLMService.chat_stream (rule 6: usage logging + budget) and so the loop limits are explicit."""
+
+import json
+import operator
+from collections.abc import AsyncIterator
+from typing import Annotated, TypedDict
+
+from langgraph.config import get_stream_writer
+from langgraph.graph import END, START, StateGraph
+
+from app.services.copilot_tools import TOOLS, TOOLS_BY_NAME, ToolContext
+
+MAX_TOOL_ROUNDS = 5
+
+SYSTEM_PROMPT = """You are AutoAgent's car-buying copilot, discussing ONE used-car listing.
+
+Rules:
+- Answer only from tool results and the scorecard below. Never use outside knowledge for facts or numbers.
+- Cite where each claim comes from, e.g. (scorecard), (market_pricing), (rag_retrieval: reddit).
+- If you do not have the data, say "I don't have data on that" instead of guessing.
+- Never compute or adjust Deal, Risk or Cost scores yourself; read them from the scorecard.
+- Scores are 0-100. Deal Score: higher is a better price. Risk Score: higher means LOWER risk.
+- Drafts are only suggestions; you never contact sellers.
+
+Listing: {title} | ${price:,.0f} | {mileage:,} miles | {platform}
+Scorecard (id {listing_id}): {scorecard}"""
+
+STOP_NOTE = (
+    "Tool budget used up or a call was repeated. Do not call more tools: "
+    "answer now from what you already have."
+)
+
+
+class AgentState(TypedDict):
+    messages: Annotated[list[dict], operator.add]
+    rounds: int
+    seen: list[str]  # name+args of calls already made, for loop detection
+    stop: bool
+    tool_log: Annotated[list[dict], operator.add]
+
+
+def system_prompt(listing, scores) -> str:
+    card = {
+        "deal_score": scores.deal_score,
+        "risk_score": scores.risk_score,
+        "monthly_cost": scores.monthly_cost,
+        "components": scores.score_components_json,
+    }
+    return SYSTEM_PROMPT.format(
+        title=listing.title, price=listing.price, mileage=listing.mileage,
+        platform=listing.platform, listing_id=listing.id, scorecard=json.dumps(card),
+    )  # fmt: skip
+
+
+def build_agent(llm, ctx: ToolContext):
+    specs = [t.spec() for t in TOOLS]
+
+    async def model_node(state: AgentState) -> dict:
+        write = get_stream_writer()
+        messages = state["messages"]
+        if state["stop"]:
+            messages = [*messages, {"role": "system", "content": STOP_NOTE}]
+        final = None
+        async for ev in llm.chat_stream(
+            messages,
+            None if state["stop"] else specs,
+            tier="full",
+            endpoint="/api/v1/chat",
+            user_id=ctx.user_id,
+        ):
+            if ev["type"] == "token":
+                write(ev)
+            else:
+                final = ev
+        msg: dict = {"role": "assistant", "content": final["content"]}
+        if final["tool_calls"]:
+            msg["tool_calls"] = [
+                {
+                    "id": c["id"],
+                    "type": "function",
+                    "function": {"name": c["name"], "arguments": c["arguments"]},
+                }
+                for c in final["tool_calls"]
+            ]
+        return {"messages": [msg]}
+
+    async def tools_node(state: AgentState) -> dict:
+        write = get_stream_writer()
+        seen = list(state["seen"])
+        stop = state["rounds"] + 1 >= MAX_TOOL_ROUNDS
+        out, log = [], []
+        for call in state["messages"][-1]["tool_calls"]:
+            name, raw = call["function"]["name"], call["function"]["arguments"]
+            key = f"{name}:{raw}"
+            write({"type": "tool_start", "name": name, "args": raw})
+            if key in seen:  # same tool, same args twice: the model is looping
+                result, stop = {"error": "duplicate call; use the earlier result"}, True
+            elif name not in TOOLS_BY_NAME:
+                result = {"error": f"unknown tool {name}"}
+            else:
+                result = await TOOLS_BY_NAME[name].run(raw, ctx)
+            seen.append(key)
+            write({"type": "tool_end", "name": name, "ok": "error" not in result})
+            log.append({"name": name, "args": raw, "ok": "error" not in result})
+            out.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": json.dumps(result, default=str),
+                }
+            )
+        return {
+            "messages": out, "rounds": state["rounds"] + 1, "seen": seen, "stop": stop,
+            "tool_log": log,
+        }  # fmt: skip
+
+    def after_model(state: AgentState) -> str:
+        return "tools" if state["messages"][-1].get("tool_calls") else END
+
+    g = StateGraph(AgentState)
+    g.add_node("model", model_node)
+    g.add_node("tools", tools_node)
+    g.add_edge(START, "model")
+    g.add_conditional_edges("model", after_model, ["tools", END])
+    g.add_edge("tools", "model")
+    return g.compile()
+
+
+async def run_copilot(
+    llm, ctx: ToolContext, history: list[dict], question: str
+) -> AsyncIterator[dict]:
+    """Yields token / tool_start / tool_end events, then {"type": "final", content, tool_calls}."""
+    agent = build_agent(llm, ctx)
+    messages = [
+        {"role": "system", "content": system_prompt(ctx.listing, ctx.scores)},
+        *history,
+        {"role": "user", "content": question},
+    ]
+    state = {"messages": messages, "rounds": 0, "seen": [], "stop": False, "tool_log": []}
+    last = state
+    async for mode, payload in agent.astream(state, stream_mode=["custom", "values"]):
+        if mode == "custom":
+            yield payload
+        else:
+            last = payload
+    yield {
+        "type": "final",
+        "content": last["messages"][-1]["content"],
+        "tool_calls": last["tool_log"],
+    }
