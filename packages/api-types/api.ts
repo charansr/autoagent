@@ -230,6 +230,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalyzeResponse */
+        AnalyzeResponse: {
+            /** Cached */
+            cached: boolean;
+            /** Listing Id */
+            listing_id: string;
+            scores: components["schemas"]["Scorecard"];
+            /** Score Components */
+            score_components?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** ChatRequest */
         ChatRequest: {
             /** Message */
@@ -294,6 +306,15 @@ export interface components {
             items: components["schemas"]["DashboardItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** ExplainResponse */
+        ExplainResponse: {
+            /** Cached */
+            cached: boolean;
+            /** Explanation */
+            explanation: {
+                [key: string]: unknown;
+            };
         };
         /** FeedbackRequest */
         FeedbackRequest: {
@@ -524,7 +545,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AnalyzeResponse"];
                 };
             };
             /** @description Validation Error */
@@ -608,7 +629,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ExplainResponse"];
                 };
             };
             /** @description Validation Error */

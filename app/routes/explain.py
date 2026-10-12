@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
 
 from app.dependencies import (
     get_current_user_id,
@@ -12,7 +13,16 @@ from app.services.llm import LLMService
 router = APIRouter()
 
 
-@router.post("/api/v1/listings/{listing_id}/explain", dependencies=[Depends(require_llm_budget)])
+class ExplainResponse(BaseModel):
+    cached: bool
+    explanation: dict  # {"narrative": "<three short paragraphs>"}
+
+
+@router.post(
+    "/api/v1/listings/{listing_id}/explain",
+    response_model=ExplainResponse,
+    dependencies=[Depends(require_llm_budget)],
+)
 async def explain_listing(
     request: Request,
     listing_id: str,

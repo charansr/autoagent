@@ -23,6 +23,7 @@ from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.reliability_repository import ReliabilityRepository
 from app.repositories.scores_repository import ScoresRepository
+from app.routes.listings import Scorecard
 from app.services.llm import LLMService
 from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
@@ -82,7 +83,15 @@ class ListingPayload(BaseModel):
     user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
 
 
-@router.post("/api/v1/analyze")
+class AnalyzeResponse(BaseModel):
+    cached: bool
+    listing_id: str
+    scores: Scorecard
+    # Only present on a fresh analysis; a cache hit returns just the scores.
+    score_components: dict | None = None
+
+
+@router.post("/api/v1/analyze", response_model=AnalyzeResponse, response_model_exclude_unset=True)
 @limiter.limit(ANALYZE_LIMIT)
 async def analyze_listing(
     request: Request,
