@@ -72,6 +72,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/listings/{listing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Listing */
+        get: operations["get_listing_api_v1_listings__listing_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quota */
+        get: operations["get_quota_api_v1_quota_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -162,6 +196,60 @@ export interface components {
              * @description User age bracket, e.g. '25-34'
              */
             user_age_bracket?: string | null;
+        };
+        /** ListingResponse */
+        ListingResponse: {
+            /** Id */
+            id: string;
+            /** Platform */
+            platform: string;
+            /** Title */
+            title: string;
+            /** Price */
+            price: number;
+            /** Year */
+            year: number;
+            /** Make */
+            make: string;
+            /** Model */
+            model: string;
+            /** Mileage */
+            mileage: number;
+            /** Description */
+            description: string;
+            /** Status */
+            status: string | null;
+            scores: components["schemas"]["Scorecard"] | null;
+            /** Score Components */
+            score_components: {
+                [key: string]: unknown;
+            } | null;
+            /** Explanation */
+            explanation: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** QuotaResponse */
+        QuotaResponse: {
+            /** Analyze Limit */
+            analyze_limit: number;
+            /** Analyze Remaining */
+            analyze_remaining: number;
+            /** Analyze Resets At */
+            analyze_resets_at: string | null;
+            /** Spend Today Usd */
+            spend_today_usd: number;
+            /** Daily Budget Usd */
+            daily_budget_usd: number;
+        };
+        /** Scorecard */
+        Scorecard: {
+            /** Deal Score */
+            deal_score: number | null;
+            /** Risk Score */
+            risk_score: number | null;
+            /** Monthly Cost */
+            monthly_cost: number | null;
         };
         /** UserPayload */
         UserPayload: {
@@ -322,6 +410,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_listing_api_v1_listings__listing_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quota_api_v1_quota_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaResponse"];
                 };
             };
         };
