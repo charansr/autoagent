@@ -5,6 +5,7 @@ LLMService.chat_stream (rule 6: usage logging + budget) and so the loop limits a
 
 import json
 import operator
+import re
 from collections.abc import AsyncIterator
 from typing import Annotated, TypedDict
 
@@ -28,6 +29,22 @@ Rules:
 Listing: {title} | ${price:,.0f} | {mileage:,} miles | {platform}
 Scorecard (id {listing_id}): {scorecard}"""
 
+# Draft requests must go through seller_drafter: it computes the counter-offer and the VIN ask in
+# Python (PRD 7.5). A model-written draft could invent a price. Two gates enforce it:
+# (1) wants_draft() -> the first model call is forced to call the tool (tool_choice);
+# (2) the tool's body is returned verbatim, so the model never gets to rewrite its numbers.
+_DRAFT_RE = re.compile(
+    r"\bdraft\b|\b(write|compose|send)\b.*\b(message|e-?mail|text|note|reply|offer)\b"
+    r"|\b(message|e-?mail|contact|text)\b.*\b(seller|owner)\b",
+    re.I,
+)
+FORCE_DRAFT = {"type": "function", "function": {"name": "seller_drafter"}}
+
+
+def wants_draft(question: str) -> bool:
+    return bool(_DRAFT_RE.search(question))
+
+
 STOP_NOTE = (
     "Tool budget used up or a call was repeated. Do not call more tools: "
     "answer now from what you already have."
@@ -40,6 +57,8 @@ class AgentState(TypedDict):
     seen: list[str]  # name+args of calls already made, for loop detection
     stop: bool
     tool_log: Annotated[list[dict], operator.add]
+    force_draft: bool  # the user asked for a seller message
+    done: bool  # a gate produced the final answer; skip the model
 
 
 def system_prompt(listing, scores) -> str:
@@ -70,6 +89,7 @@ def build_agent(llm, ctx: ToolContext):
             tier="full",
             endpoint="/api/v1/chat",
             user_id=ctx.user_id,
+            tool_choice=FORCE_DRAFT if state["force_draft"] and state["rounds"] == 0 else None,
         ):
             if ev["type"] == "token":
                 write(ev)
@@ -112,20 +132,28 @@ def build_agent(llm, ctx: ToolContext):
                     "content": json.dumps(result, default=str),
                 }
             )
-        return {
+        update = {
             "messages": out, "rounds": state["rounds"] + 1, "seen": seen, "stop": stop,
             "tool_log": log,
         }  # fmt: skip
+        if state["force_draft"] and name == "seller_drafter" and "body" in result:
+            write({"type": "token", "text": result["body"]})
+            update["messages"] = [*out, {"role": "assistant", "content": result["body"]}]
+            update["done"] = True
+        return update
 
     def after_model(state: AgentState) -> str:
         return "tools" if state["messages"][-1].get("tool_calls") else END
+
+    def after_tools(state: AgentState) -> str:
+        return END if state["done"] else "model"
 
     g = StateGraph(AgentState)
     g.add_node("model", model_node)
     g.add_node("tools", tools_node)
     g.add_edge(START, "model")
     g.add_conditional_edges("model", after_model, ["tools", END])
-    g.add_edge("tools", "model")
+    g.add_conditional_edges("tools", after_tools, ["model", END])
     return g.compile()
 
 
@@ -139,7 +167,10 @@ async def run_copilot(
         *history,
         {"role": "user", "content": question},
     ]
-    state = {"messages": messages, "rounds": 0, "seen": [], "stop": False, "tool_log": []}
+    state = {
+        "messages": messages, "rounds": 0, "seen": [], "stop": False, "tool_log": [],
+        "force_draft": wants_draft(question), "done": False,
+    }  # fmt: skip
     last = state
     async for mode, payload in agent.astream(state, stream_mode=["custom", "values"]):
         if mode == "custom":

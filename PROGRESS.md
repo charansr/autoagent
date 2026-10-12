@@ -1,10 +1,12 @@
 # PROGRESS
 
-Status: Phases 0–3 merged to `main`. Phase 3 hardening (latency, per-user rate limit, `/explain` fix, model tiers) is committed on branch `phase-4-extension` (no Phase 4 work yet); Checkpoint 3 awaiting Charan's approval. Phase 4 starts only on his go.
+Status: Phases 0–3 merged to `main`, plus the Phase 3 hardening branch `phase-3-hardening` (latency, per-user rate limit, `/explain` fix, model tiers, seller-draft gates). Phase 4 not started; it starts only on Charan's go.
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
-## Copilot latency + rate limit (post-Phase 3, on branch `phase-4-extension`)
+## Copilot latency + rate limit (post-Phase 3, branch `phase-3-hardening`)
+
+- **Seller-draft gates (done).** Phase 3 open issue 2 (the model sometimes wrote its own draft): (1) `wants_draft(question)` (regex in `copilot_agent.py`) forces the first model call to use `tool_choice` = `seller_drafter`, so the model cannot skip the tool; (2) when the tool succeeds its `body` is streamed and returned verbatim and the model is not called again, so it cannot reword the Python-computed counter-offer (PRD 7.5). If the tool errors, the loop falls back to the unforced model. Why not a prompt rule: prompts are requests, `tool_choice` is enforced by the API. Known limit: the regex is a heuristic (a phrasing it misses just falls back to the old behaviour). `LLMService.chat_stream` gained a `tool_choice` argument. Tests: 10 new in `tests/test_copilot.py` (121 unit tests total); live smoke test confirms the real API honours the forced call.
 
 - **Per-user /chat limit (Charan chose option B).** 30 messages/hour and 150/day, counted from `copilot_turns` (role=user) so there is no new counter store; 429 `{error, reset_at}` where reset_at = oldest message in the window + window. `require_chat_quota` in `app/dependencies.py`, `CopilotRepository.user_message_window`, `CHAT_LIMIT_PER_HOUR/DAY` in settings. Tested with fakes and against the real DB (`tests/test_copilot_repos.py`, which also covers the three Phase 3 repos' SQL: all pass).
 - **Latency benchmark** (`scripts/bench_latency.py`, canned tool results, median of 3 runs, one full copilot turn = model/tool loop until the answer; spend logged to `llm_usage` as `bench:latency`). Result:
@@ -34,7 +36,7 @@ Running log, newest first. Format per task: what, why, connections, files, open 
 - **Seller draft rules (PRD §7.5).** Counter-offer is computed in Python (`plan_draft`): only if Deal Score < 60, comps exist and market average < asking price; rounded to $50; the LLM is told the exact figure. No VIN in the description → the draft asks for it. Craigslist → `mailto:` payload (no recipient: Craigslist relays mail), Cars.com → copyable text. Never sent.
 - **Tests.** `tests/test_copilot.py` (19, scripted fake chat model, no network): tool→answer event order, tools read real data, loop stop, round cap, bad args, unknown tool, gateway delta assembly, heartbeat, SSE persistence/history, error event, 404/503, draft rules, compare, feedback ownership, save, cursor paging. `tests/test_copilot_integration.py` is the live smoke test. 108+ unit tests, `make check` green.
 - **Live run.** 2-turn session on a seeded listing: about $0.007 total, about 75 s for both turns (gpt-5-nano reasoning is slow; the first token takes seconds). Seed data is removed afterwards.
-- **Open / known (items 3 and 5 and the SQL gap in 4 are resolved by the hardening entry above):** (1) text the model writes before a tool call is also streamed, so the UI will see it concatenated with the final answer; (2) `/seller-draft` and the tool share one code path, but the model sometimes writes its own draft instead of calling `seller_drafter`; (3) latency; (4) tests for the real SQL in the three new repos are not written (they are only exercised by faked unit tests and the smoke test, which covers `copilot_turns` only); (5) no per-user rate limit on `/chat` beyond the $5/day budget.
+- **Open / known (items 3 and 5 and the SQL gap in 4 are resolved by the hardening entry above):** (1) text the model writes before a tool call is also streamed, so the UI will see it concatenated with the final answer; (2) fixed by the seller-draft gates (see hardening entry); (3) latency; (4) tests for the real SQL in the three new repos are not written (they are only exercised by faked unit tests and the smoke test, which covers `copilot_turns` only); (5) no per-user rate limit on `/chat` beyond the $5/day budget.
 
 ## Phase 2 — Finish and harden RAG (done; Checkpoint 2 pending Charan's approval; merged to `main`)
 
