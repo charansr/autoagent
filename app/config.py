@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "text-embedding-3-small"  # 1536 dims; must match the corpus
 
     DAILY_LLM_BUDGET_USD: float = 5.0
+    # Per-user /chat caps (user messages): stops one user eating the shared daily budget.
+    CHAT_LIMIT_PER_HOUR: int = 30
+    CHAT_LIMIT_PER_DAY: int = 150
     # USD per 1M tokens as (input, output). Prices drift, so they live in config.
     LLM_PRICES: dict[str, tuple[float, float]] = {
         "gpt-5-nano": (0.05, 0.40),

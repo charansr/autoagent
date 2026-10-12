@@ -3,7 +3,7 @@ the chat model is a scripted fake that returns tool calls / text in a fixed orde
 
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 from fastapi import FastAPI
@@ -247,6 +247,10 @@ class FakeCopilot:
     def __init__(self):
         self.turns = []
         self.hist = [{"role": "user", "content": "earlier"}]
+        self.window = {}  # timedelta -> (count, oldest)
+
+    async def user_message_window(self, user_id, window):
+        return self.window.get(window, (0, None))
 
     async def add_turn(self, **t):
         self.turns.append(t)
@@ -399,3 +403,17 @@ def test_dashboard_cursor_pagination():
     c.get(f"/api/v1/dashboard/listings?limit=2&cursor={page['next_cursor']}")
     assert saved.after[0] == datetime(2026, 1, 2, tzinfo=UTC)  # resumes after the last item seen
     assert c.get("/api/v1/dashboard/listings?cursor=garbage").status_code == 400
+
+
+def test_chat_per_user_limit_429_with_reset_at():
+    cop = FakeCopilot()
+    c = client(FakeLLM([("ok", [])]), cop)
+    oldest = datetime.now(UTC) - timedelta(minutes=10)
+    cop.window[timedelta(hours=1)] = (30, oldest)
+    r = c.post("/api/v1/chat/l1", json={"message": "hi"})
+    assert r.status_code == 429
+    assert r.json()["detail"]["reset_at"] == (oldest + timedelta(hours=1)).isoformat()
+    cop.window = {timedelta(hours=1): (29, oldest), timedelta(days=1): (150, oldest)}
+    assert c.post("/api/v1/chat/l1", json={"message": "hi"}).status_code == 429  # daily cap
+    cop.window = {timedelta(hours=1): (29, oldest), timedelta(days=1): (149, oldest)}
+    assert c.post("/api/v1/chat/l1", json={"message": "hi"}).status_code == 200
