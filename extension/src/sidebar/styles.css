@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Inside the shadow root `html` doesn't exist, so reset inherited page styles on the host. */
+:host {
+  all: initial;
+  font-size: 14px;
+}
