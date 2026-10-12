@@ -139,13 +139,15 @@ class LLMService:
         # Never fail a request that already paid for its LLM call because bookkeeping broke.
         try:
             u = response.usage
+            # Embedding responses report prompt/total tokens only, no completion_tokens.
+            completion = getattr(u, "completion_tokens", 0)
             await self._usage.log(
                 user_id=user_id,
                 endpoint=endpoint,
                 model=model,
                 prompt_tokens=u.prompt_tokens,
-                completion_tokens=u.completion_tokens,
-                cost_usd=self._settings.cost_usd(model, u.prompt_tokens, u.completion_tokens),
+                completion_tokens=completion,
+                cost_usd=self._settings.cost_usd(model, u.prompt_tokens, completion),
             )
         except Exception:
             logger.exception("failed to log llm_usage for %s", endpoint)

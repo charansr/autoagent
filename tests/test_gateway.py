@@ -2,12 +2,14 @@
 Everything is faked: no DB, no OpenAI."""
 
 import logging
+import uuid
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from openai.types.create_embedding_response import Usage as EmbUsage
 
 import app.dependencies as deps
 from app.config import Settings
@@ -58,7 +60,8 @@ class FakeEmbeddings:
     async def create(self, model, input):
         return SimpleNamespace(
             data=[SimpleNamespace(embedding=[0.1]) for _ in input],
-            usage=SimpleNamespace(prompt_tokens=2_000_000, completion_tokens=0),
+            # The real embeddings Usage has no completion_tokens attribute.
+            usage=EmbUsage(prompt_tokens=2_000_000, total_tokens=2_000_000),
         )
 
 
@@ -130,7 +133,7 @@ async def test_breaker_resets_next_utc_day(monkeypatch):
 # --- endpoints --------------------------------------------------------------
 
 LISTING = ListingRecord(
-    id="l1", url_hash="h", platform="craigslist", title="2018 Civic", price=15000.0,
+    id=uuid.uuid4(), url_hash="h", platform="craigslist", title="2018 Civic", price=15000.0,
     year=2018, make="Honda", model="Civic", mileage=40000, description="d",
     seller_info=None, status="active", scraped_at=None,
 )  # fmt: skip
