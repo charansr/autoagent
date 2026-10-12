@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "text-embedding-3-small"  # 1536 dims; must match the corpus
 
     DAILY_LLM_BUDGET_USD: float = 5.0
+    # Browsers enforce CORS on the web app. The extension's service worker is exempt via
+    # host_permissions, so only web origins (dev + prod Vercel URL) belong here.
+    CORS_ORIGINS: list[str] = ["http://localhost:5173"]
     # Per-user /chat caps (user messages): stops one user eating the shared daily budget.
     CHAT_LIMIT_PER_HOUR: int = 30
     CHAT_LIMIT_PER_DAY: int = 150
