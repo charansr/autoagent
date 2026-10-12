@@ -241,8 +241,8 @@ one explaining the True Monthly Cost breakdown."""
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            max_tokens=400,
-            temperature=0.4,
+            # No max_tokens/temperature: gpt-5 models reject both (400), and the prompt already
+            # asks for 2-3 sentences per section.
         )
 
         await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
