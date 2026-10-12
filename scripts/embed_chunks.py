@@ -6,7 +6,8 @@ Run:
     source .venv/bin/activate
     PYTHONPATH=. python scripts/embed_chunks.py
 
-Idempotent: checks which sources are already fully indexed and skips them.
+Idempotent: skips any chunk whose content (md5) is already in the table, so changed
+sampling or new files only embed what's new.
 Re-run safely after a crash — only unindexed chunks will be processed.
 
 System design concepts illustrated here:
@@ -19,6 +20,7 @@ System design concepts illustrated here:
 """
 
 import asyncio
+import hashlib
 import json
 import sys
 import time
@@ -37,6 +39,7 @@ settings = get_settings()
 # ---------------------------------------------------------------------------
 CHUNK_FILES = [
     Path("data/chunks_nhtsa.jsonl"),
+    Path("data/chunks_nhtsa_extra.jsonl"),
     Path("data/chunks_reddit.jsonl"),
 ]
 
@@ -121,11 +124,11 @@ def sample_chunks(chunks: list[dict]) -> list[dict]:
     return sampled
 
 
-async def already_indexed(pool: asyncpg.Pool, source: str) -> int:
-    """Return how many rows already exist for this source."""
+async def indexed_hashes(pool: asyncpg.Pool) -> set[str]:
+    """md5 of every stored chunk. Same md5 Postgres computes, so no new column is needed."""
     async with pool.acquire() as conn:
-        row = await conn.fetchrow("SELECT count(*) FROM embeddings WHERE source = $1", source)
-    return row[0]
+        rows = await conn.fetch("SELECT md5(content) FROM embeddings")
+    return {r[0] for r in rows}
 
 
 async def embed_one_batch(
@@ -212,21 +215,20 @@ async def main() -> None:
     db_url = settings.DATABASE_URL
     pool = await asyncpg.create_pool(db_url)
 
-    sources = list({c.get("source") for c in all_chunks if c.get("source")})
-    print("Checking existing index state...")
+    existing = await indexed_hashes(pool)
+    seen: set[str] = set()
     to_embed: list[dict] = []
-    for source in sorted(sources):
-        source_chunks = [c for c in all_chunks if c.get("source") == source]
-        already = await already_indexed(pool, source)
-        if already >= len(source_chunks):
-            print(f"  {source}: already indexed ({already:,} rows) — skipping")
-        else:
-            skipped = already
-            new_chunks = source_chunks[skipped:]  # resume from where we left off
-            print(
-                f"  {source}: {already:,}/{len(source_chunks):,} indexed — will embed {len(new_chunks):,}"
-            )
-            to_embed.extend(new_chunks)
+    for c in all_chunks:
+        h = hashlib.md5(c["content"].encode()).hexdigest()
+        if h not in existing and h not in seen:  # also dedupes within this run
+            seen.add(h)
+            to_embed.append(c)
+    print(f"Already indexed: {len(all_chunks) - len(to_embed):,}; new: {len(to_embed):,}")
+    if "--dry-run" in sys.argv:
+        est = sum(len(c["content"]) for c in to_embed) / 4 / 1_000_000 * COST_PER_1M
+        print(f"Dry run: would embed {len(to_embed):,} chunks, ~${est:.4f}")
+        await pool.close()
+        return
 
     if not to_embed:
         print("\nAll sources already fully indexed. Nothing to do.")
