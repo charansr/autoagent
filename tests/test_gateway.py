@@ -180,3 +180,36 @@ def test_quota_reports_spend_vs_budget_and_ip_limit():
     assert body["daily_budget_usd"] == 10.0
     assert body["analyze_limit"] == 10
     assert body["analyze_remaining"] == 10  # nothing analyzed from this IP yet
+
+
+# --- breaker vs cache hits --------------------------------------------------
+
+
+def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
+    from app.routes.analyze import router as analyze_router
+
+    class Cached:
+        async def get_by_url_hash(self, h):
+            return LISTING
+
+    c = client(FakeUsage([(datetime.now(UTC), 99.0)]))  # budget is 10
+    c.app.include_router(analyze_router)
+    for dep in (
+        deps.get_market_comps_repo,
+        deps.get_nhtsa_client,
+        deps.get_llm_service,
+        deps.get_embedding_repo,
+    ):
+        c.app.dependency_overrides[dep] = lambda: None
+    c.app.dependency_overrides[deps.get_listing_repo] = Cached
+    payload = {
+        "url": "u", "platform": "craigslist", "title": "t", "price": 1, "year": 2018,
+        "make": "Honda", "model": "Civic", "mileage": 1, "description": "d",
+    }  # fmt: skip
+
+    r = c.post("/api/v1/analyze", json=payload)
+    assert r.status_code == 200 and r.json()["cached"] is True
+
+
+def test_judge_model_is_priced():
+    assert make_settings().cost_usd("gpt-4.1-nano", 1_000_000, 0) == pytest.approx(0.10)

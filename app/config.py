@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     # USD per 1M tokens as (input, output). Prices drift, so they live in config.
     LLM_PRICES: dict[str, tuple[float, float]] = {
         "gpt-5-nano": (0.05, 0.40),
+        "gpt-4.1-nano": (0.10, 0.40),  # RAGAS judge
         "text-embedding-3-small": (0.02, 0.0),
     }
     # Unknown model => assume expensive, so a typo'd model name can't make spend look free.

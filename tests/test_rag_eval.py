@@ -22,6 +22,7 @@ from datetime import UTC
 from pathlib import Path
 
 import asyncpg
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -133,9 +134,8 @@ async def _run_rag_eval() -> dict:
             )
         )
 
-    await pool.close()
-
     if not samples:
+        await pool.close()
         return {
             "context_precision": 0.0,
             "context_recall": 0.0,
@@ -162,9 +162,23 @@ async def _run_rag_eval() -> dict:
     from ragas.llms import llm_factory
     from ragas.run_config import RunConfig
 
+    # RAGAS owns its OpenAI calls (sync, in threads), so we can't route them through
+    # LLMService. An httpx response hook sees every call's `usage` instead; rows are
+    # flushed to llm_usage after the run so judge spend counts toward the breaker.
+    judge_usage: list[tuple[int, int]] = []
+
+    def record_usage(response: httpx.Response) -> None:
+        response.read()
+        usage = response.json().get("usage") if response.status_code == 200 else None
+        if usage:
+            judge_usage.append((usage["prompt_tokens"], usage["completion_tokens"]))
+
     ragas_llm = llm_factory(
         "gpt-4.1-nano",
-        client=OpenAI(api_key=get_settings().OPENAI_API_KEY),
+        client=OpenAI(
+            api_key=settings.OPENAI_API_KEY,
+            http_client=httpx.Client(event_hooks={"response": [record_usage]}),
+        ),
     )
 
     # max_workers=16: RAGAS fires up to 16 LLM scoring calls concurrently.
@@ -181,6 +195,18 @@ async def _run_rag_eval() -> dict:
         experiment_name="autoagent-rag-eval",
         show_progress=False,
     )
+
+    usage_repo = UsageRepository(pool)
+    for prompt_tokens, completion_tokens in judge_usage:
+        await usage_repo.log(
+            user_id=None,
+            endpoint="eval:ragas-judge",
+            model="gpt-4.1-nano",
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_usd=settings.cost_usd("gpt-4.1-nano", prompt_tokens, completion_tokens),
+        )
+    await pool.close()
 
     scores = eval_result.to_pandas()
     cp = float(scores["llm_context_precision_with_reference"].mean())

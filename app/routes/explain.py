@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.dependencies import get_llm_service, get_scores_repo, require_llm_budget
 from app.repositories.scores_repository import ScoresRepository
@@ -9,6 +9,7 @@ router = APIRouter()
 
 @router.post("/api/v1/listings/{listing_id}/explain", dependencies=[Depends(require_llm_budget)])
 async def explain_listing(
+    request: Request,
     listing_id: str,
     scores_repo: ScoresRepository = Depends(get_scores_repo),
     llm: LLMService = Depends(get_llm_service),
@@ -42,6 +43,7 @@ async def explain_listing(
             detail="Score components missing — cannot generate explanation.",
         )
 
+    await require_llm_budget(request)  # only the uncached path spends money
     explanation = await llm.generate_explanation(
         score_record.score_components_json, endpoint="/api/v1/listings/{id}/explain"
     )
