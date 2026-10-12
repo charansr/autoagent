@@ -20,15 +20,17 @@ Why 300 tokens with 30-token overlap?
   - cl100k_base is the tokenizer used by text-embedding-3-small, so token
     counts here exactly match what OpenAI will see
 """
+
 import json
-import tiktoken
 from pathlib import Path
 
-IN_PATH  = Path("data/raw_reddit.jsonl")
+import tiktoken
+
+IN_PATH = Path("data/raw_reddit.jsonl")
 OUT_PATH = Path("data/chunks_reddit.jsonl")
 
-CHUNK_SIZE    = 300   # target tokens per chunk
-CHUNK_OVERLAP = 30    # overlap between adjacent chunks
+CHUNK_SIZE = 300  # target tokens per chunk
+CHUNK_OVERLAP = 30  # overlap between adjacent chunks
 
 
 def chunk_tokens(tokens: list[int], size: int, overlap: int) -> list[list[int]]:
@@ -52,7 +54,7 @@ def chunk_posts() -> None:
         return
 
     total_chunks = 0
-    total_posts  = 0
+    total_posts = 0
 
     with IN_PATH.open() as fin, OUT_PATH.open("w") as fout:
         for line in fin:
@@ -60,8 +62,8 @@ def chunk_posts() -> None:
             total_posts += 1
 
             title = post.get("title", "")
-            body  = post.get("body", "")
-            text  = f"{title}\n\n{body}".strip()
+            body = post.get("body", "")
+            text = f"{title}\n\n{body}".strip()
 
             tokens = enc.encode(text)
             chunks = chunk_tokens(tokens, CHUNK_SIZE, CHUNK_OVERLAP)
@@ -71,16 +73,16 @@ def chunk_posts() -> None:
             for i, chunk_tok in enumerate(chunks):
                 content = enc.decode(chunk_tok)
                 record = {
-                    "content":      content,
-                    "source":       "reddit",
-                    "make":         post.get("make"),
-                    "model":        None,          # Reddit posts rarely state model explicitly
-                    "year_min":     year,
-                    "year_max":     year,
-                    "post_id":      post["post_id"],
-                    "chunk_index":  i,
+                    "content": content,
+                    "source": "reddit",
+                    "make": post.get("make"),
+                    "model": None,  # Reddit posts rarely state model explicitly
+                    "year_min": year,
+                    "year_max": year,
+                    "post_id": post["post_id"],
+                    "chunk_index": i,
                     "total_chunks": len(chunks),
-                    "url":          post.get("url"),
+                    "url": post.get("url"),
                 }
                 fout.write(json.dumps(record) + "\n")
                 total_chunks += 1

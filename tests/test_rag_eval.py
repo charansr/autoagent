@@ -15,8 +15,10 @@ were nearly empty; recall catches the cases that actually matter.
 Run: pytest -m integration tests/test_rag_eval.py -v -s
 Requires: DATABASE_URL, OPENAI_API_KEY (+ optionally LANGCHAIN_TRACING_V2=true)
 """
+
 import asyncio
 import json
+from datetime import UTC
 from pathlib import Path
 
 import asyncpg
@@ -24,7 +26,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import get_settings
-
 
 GOLDEN_QUESTIONS_PATH = Path(__file__).parent.parent / "eval" / "golden_rag_questions.json"
 CONTEXT_RECALL_THRESHOLD = 0.70
@@ -36,6 +37,7 @@ MIN_QUESTIONS_WITH_RESULTS = 10
 # ---------------------------------------------------------------------------
 # CI gate test
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.integration
 def test_rag_recall_meets_threshold():
@@ -69,6 +71,7 @@ def test_rag_recall_meets_threshold():
 # ---------------------------------------------------------------------------
 # Async evaluation runner
 # ---------------------------------------------------------------------------
+
 
 async def _run_rag_eval() -> dict:
     """
@@ -210,15 +213,19 @@ def _log_to_langsmith(
     if get_settings().LANGCHAIN_TRACING_V2 != "true":
         return
     try:
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         from langsmith import Client
+
         client = Client()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         client.create_run(
             name="rag-eval-aggregate",
             run_type="chain",
-            inputs={"total_questions": total_questions, "questions_with_results": questions_with_results},
+            inputs={
+                "total_questions": total_questions,
+                "questions_with_results": questions_with_results,
+            },
             outputs={
                 "context_precision": context_precision,
                 "context_recall": context_recall,

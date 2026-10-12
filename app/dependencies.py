@@ -1,13 +1,14 @@
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import jwt, JWTError
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
+
 from app.clients.nhtsa import NHTSAClient
-from app.services.llm import LLMService
 from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.scores_repository import ScoresRepository
 from app.repositories.user_repository import UserRepository
+from app.services.llm import LLMService
 
 
 def get_nhtsa_client(request: Request) -> NHTSAClient:
@@ -53,4 +54,6 @@ def get_current_user_id(
         )
         return payload["sub"]
     except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
+        ) from None

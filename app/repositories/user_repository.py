@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
+
 import asyncpg
 
 
@@ -8,9 +8,9 @@ import asyncpg
 class UserRecord:
     id: str
     email: str
-    zip_code: Optional[str]
-    age_bracket: Optional[str]
-    monthly_mileage_est: Optional[int]
+    zip_code: str | None
+    age_bracket: str | None
+    monthly_mileage_est: int | None
     api_calls_today: int
     api_calls_month: int
     created_at: datetime
@@ -25,10 +25,10 @@ class UserRepository:
         *,
         user_id: str,
         email: str,
-        zip_code: Optional[str] = None,
-        age_bracket: Optional[str] = None,
-        monthly_mileage_est: Optional[int] = None,
-    ) -> Optional[UserRecord]:
+        zip_code: str | None = None,
+        age_bracket: str | None = None,
+        monthly_mileage_est: int | None = None,
+    ) -> UserRecord | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 """
@@ -37,18 +37,19 @@ class UserRepository:
                 ON CONFLICT (email) DO NOTHING
                 RETURNING *
                 """,
-                user_id, email, zip_code, age_bracket, monthly_mileage_est,
+                user_id,
+                email,
+                zip_code,
+                age_bracket,
+                monthly_mileage_est,
             )
         if row is None:
             return None
         return UserRecord(**dict(row))
-    
-    async def get_by_user_id(self, user_id: str) -> Optional[UserRecord]:
+
+    async def get_by_user_id(self, user_id: str) -> UserRecord | None:
         async with self._pool.acquire() as conn:
-            row = await conn.fetchrow(
-                "SELECT * FROM users WHERE id = $1",
-                user_id
-            )
+            row = await conn.fetchrow("SELECT * FROM users WHERE id = $1", user_id)
         if row is None:
             return None
         return UserRecord(**dict(row))

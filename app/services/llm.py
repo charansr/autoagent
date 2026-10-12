@@ -1,11 +1,10 @@
 import re
-from typing import Optional
-from pydantic import BaseModel, Field, field_validator
-from openai import AsyncOpenAI
+
 from langsmith.wrappers import wrap_openai
+from openai import AsyncOpenAI
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import Settings
-
 
 # ---------------------------------------------------------------------------
 # ExtractionResult — the Pydantic schema OpenAI must fill in.
@@ -21,12 +20,13 @@ from app.config import Settings
 # descriptions, the better the extraction quality.
 # ---------------------------------------------------------------------------
 
+
 class ExtractionResult(BaseModel):
     # VIN is 17 alphanumeric characters, no I, O, or Q (SAE J454 standard).
     # Optional because many Craigslist listings don't include a VIN.
     # The validator rejects strings that don't match the pattern so a
     # hallucinated "VIN" like "unknown" never reaches the scoring engine.
-    vin: Optional[str] = Field(
+    vin: str | None = Field(
         default=None,
         description=(
             "The 17-character Vehicle Identification Number if present in the text. "
@@ -51,7 +51,7 @@ class ExtractionResult(BaseModel):
     # owner_count and its confidence are separate fields.
     # Confidence < 0.7 means the Risk Score excludes this sub-score and
     # redistributes its weight — the PRD scoring formula requires this.
-    owner_count: Optional[int] = Field(
+    owner_count: int | None = Field(
         default=None,
         ge=1,
         le=5,
@@ -71,7 +71,7 @@ class ExtractionResult(BaseModel):
     # accident_mentioned is binary — the scoring engine applies a fixed
     # penalty (accident_sub = 20) or bonus (accident_sub = 100).
     # If confidence < 0.7 the sub-score is excluded entirely.
-    accident_mentioned: Optional[bool] = Field(
+    accident_mentioned: bool | None = Field(
         default=None,
         description=(
             "True if the listing mentions any accident history, salvage title, "
@@ -88,17 +88,17 @@ class ExtractionResult(BaseModel):
 
     # YMM fallback — if the listing has no VIN, the scoring engine uses
     # year/make/model to query NHTSA and market comps instead.
-    year: Optional[int] = Field(
+    year: int | None = Field(
         default=None,
         ge=1900,
         le=2100,
         description="Model year of the vehicle as a 4-digit integer.",
     )
-    make: Optional[str] = Field(
+    make: str | None = Field(
         default=None,
         description="Manufacturer name, e.g. 'Honda', 'Toyota'. Standardise capitalisation.",
     )
-    model: Optional[str] = Field(
+    model: str | None = Field(
         default=None,
         description="Model name, e.g. 'Civic', 'Camry'. Exclude trim level.",
     )
@@ -115,6 +115,7 @@ class ExtractionResult(BaseModel):
 # 100 = excellent: no significant issues found in the corpus
 #   0 = severe: systemic, safety-critical complaints
 # ---------------------------------------------------------------------------
+
 
 class ReliabilityAssessment(BaseModel):
     reliability_score: float = Field(
@@ -140,6 +141,7 @@ class ReliabilityAssessment(BaseModel):
 # cost — without any changes to the calling code. You just use the client
 # exactly as normal and traces appear automatically in smith.langchain.com.
 # ---------------------------------------------------------------------------
+
 
 class LLMService:
     def __init__(self, settings: Settings):
@@ -201,31 +203,31 @@ class LLMService:
 
         user_prompt = f"""Explain the following scores for a used car listing:
 
-Deal Score: {deal.get('score')} / 100
-- Local price percentile sub-score: {round(deal.get('local_sub', 0))}
-- National price percentile sub-score: {round(deal.get('national_sub', 0))}
-- Days on market sub-score: {round(deal.get('dom_sub', 0))}
-- Mileage-adjusted price sub-score: {round(deal.get('mileage_sub', 0))}
-- Low confidence (few comps): {deal.get('low_confidence')}
+Deal Score: {deal.get("score")} / 100
+- Local price percentile sub-score: {round(deal.get("local_sub", 0))}
+- National price percentile sub-score: {round(deal.get("national_sub", 0))}
+- Days on market sub-score: {round(deal.get("dom_sub", 0))}
+- Mileage-adjusted price sub-score: {round(deal.get("mileage_sub", 0))}
+- Low confidence (few comps): {deal.get("low_confidence")}
 
-Risk Score: {risk.get('score')} / 100
-- Recall sub-score: {risk.get('recall_sub')}
-- Complaint sub-score: {risk.get('complaint_sub')}
-- Owner count sub-score: {risk.get('owner_sub')}
-- Accident signal sub-score: {risk.get('accident_sub')}
-- Excluded sub-scores: {risk.get('excluded')}
+Risk Score: {risk.get("score")} / 100
+- Recall sub-score: {risk.get("recall_sub")}
+- Complaint sub-score: {risk.get("complaint_sub")}
+- Owner count sub-score: {risk.get("owner_sub")}
+- Accident signal sub-score: {risk.get("accident_sub")}
+- Excluded sub-scores: {risk.get("excluded")}
 
-True Monthly Cost: ${cost.get('total')}
-- Loan payment: ${cost.get('loan_payment')}
-- Fuel: ${cost.get('fuel_cost')}
-- Insurance estimate: ${cost.get('insurance_monthly')}
-- Maintenance estimate: ${cost.get('maintenance_monthly')}
-- Depreciation: ${cost.get('depreciation_monthly')}
+True Monthly Cost: ${cost.get("total")}
+- Loan payment: ${cost.get("loan_payment")}
+- Fuel: ${cost.get("fuel_cost")}
+- Insurance estimate: ${cost.get("insurance_monthly")}
+- Maintenance estimate: ${cost.get("maintenance_monthly")}
+- Depreciation: ${cost.get("depreciation_monthly")}
 
-Data context: {inputs.get('comp_count')} comparable listings found, \
-{inputs.get('open_recall_count')} open recalls, \
-{inputs.get('complaint_count')} NHTSA complaints, \
-VIN decoded: {inputs.get('vin_decoded')}.
+Data context: {inputs.get("comp_count")} comparable listings found, \
+{inputs.get("open_recall_count")} open recalls, \
+{inputs.get("complaint_count")} NHTSA complaints, \
+VIN decoded: {inputs.get("vin_decoded")}.
 
 Write three short paragraphs: one explaining the Deal Score, one explaining the Risk Score, \
 one explaining the True Monthly Cost breakdown."""
@@ -256,7 +258,7 @@ one explaining the True Monthly Cost breakdown."""
 
     async def score_reliability(
         self,
-        chunks: list,   # list[EmbeddingChunk] — typed as list to avoid circular import
+        chunks: list,  # list[EmbeddingChunk] — typed as list to avoid circular import
         make: str,
         model: str,
         year: int,
