@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.clients.nhtsa import NHTSAClient
 from app.dependencies import (
+    get_current_user_id,
     get_embedding_repo,
     get_listing_repo,
     get_llm_service,
@@ -83,6 +84,7 @@ class ListingPayload(BaseModel):
 async def analyze_listing(
     request: Request,
     listing: ListingPayload,
+    user_id: str = Depends(get_current_user_id),
     repo: ListingRepository = Depends(get_listing_repo),
     comps_repo: MarketCompsRepository = Depends(get_market_comps_repo),
     scores_repo: ScoresRepository = Depends(get_scores_repo),
@@ -114,13 +116,14 @@ async def analyze_listing(
     # NHTSA chunks also start with YMM, which dramatically improves cosine
     # similarity vs a generic query like "transmission failure".
     features, complaints, vin_report, comps, query_embedding = await asyncio.gather(
-        llm.extract_features(listing.description, endpoint=EP),
+        llm.extract_features(listing.description, endpoint=EP, user_id=user_id),
         nhtsa.get_complaints(listing.make, listing.model, listing.year),
         nhtsa.get_recalls(listing.make, listing.model, listing.year),
         comps_repo.get_comps(listing.make, listing.model, listing.year),
         llm.embed(
             f"{listing.year} {listing.make} {listing.model} reliability problems issues",
             endpoint=EP,
+            user_id=user_id,
         ),
     )
 
@@ -139,7 +142,7 @@ async def analyze_listing(
     rag_reliability_score: float | None = None
     if rag_chunks:
         rag_reliability_score = await llm.score_reliability(
-            rag_chunks, listing.make, listing.model, listing.year, endpoint=EP
+            rag_chunks, listing.make, listing.model, listing.year, endpoint=EP, user_id=user_id
         )
 
     # --- VIN decode (sequential — depends on features.vin) ---

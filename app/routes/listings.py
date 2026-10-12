@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from app.dependencies import get_listing_repo, get_scores_repo
+from app.dependencies import get_current_user_id, get_listing_repo, get_scores_repo
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.scores_repository import ScoresRepository
 
@@ -33,6 +33,7 @@ class ListingResponse(BaseModel):
 @router.get("/api/v1/listings/{listing_id}", response_model=ListingResponse)
 async def get_listing(
     listing_id: str,
+    _user_id: str = Depends(get_current_user_id),
     repo: ListingRepository = Depends(get_listing_repo),
     scores_repo: ScoresRepository = Depends(get_scores_repo),
 ):

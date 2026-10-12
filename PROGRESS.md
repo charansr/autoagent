@@ -11,7 +11,8 @@ Branch `phase-1-llm-gateway`; feature branch `feat/gateway-breaker-endpoints` (P
 - **Endpoints.** `GET /api/v1/listings/{id}` (listing + scorecard + components + cached explanation), `GET /api/v1/quota` (per-IP `/analyze` window read from slowapi's storage, plus spend vs budget). `ANALYZE_LIMIT` shared between the decorator and `/quota`. Types regenerated.
 - **Tests.** `tests/test_gateway.py` (10): cost math, row written, logging failure tolerated, trips at budget, 80% warning, resets next UTC day, both endpoints. 73 unit tests, `make check` green. Set `asyncio_mode = auto`.
 - **Follow-ups (done):** the breaker now runs only on the uncached path of `/analyze` and `/explain` (cache hits are free and keep working at the cap); RAGAS judge calls are captured by an httpx response hook in `tests/test_rag_eval.py` and flushed to `llm_usage` (endpoint `eval:ragas-judge`, untested until the next paid eval run).
-- **Open:** (1) auth on `/analyze`, `/quota`, `/listings/{id}`, `/explain` is undecided (PRD §16 says JWT, or API key for analyze); (2) cost uses prompt/completion tokens only (reasoning tokens of gpt-5-nano are already inside completion_tokens).
+- **Auth.** `/analyze`, `/explain`, `/listings/{id}`, `/quota` now require a Supabase JWT (`get_current_user_id`); `user_id` flows into `llm_usage`. `UsageRepository.log` looks the user up so a not-yet-onboarded user is stored as NULL instead of failing the FK and losing the cost row. Verified against the real DB (smoke row inserted and removed). Per-IP limit kept as a backstop. Extension must send the token (Phase 4).
+- **Open:** (1) cost uses prompt/completion tokens only (reasoning tokens of gpt-5-nano are already inside completion_tokens).
 
 ## Phase 0 — Audit and hygiene (done; Checkpoint 0 approved 2026-10-11)
 
