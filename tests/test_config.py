@@ -3,13 +3,12 @@ from app.config import Settings
 
 def make(**kw) -> Settings:
     # _env_file=None so the developer's real .env can't leak into the test.
-    return Settings(
-        _env_file=None,
-        DATABASE_URL="postgresql://u:p@h/db",
-        OPENAI_API_KEY="sk-test",
-        SUPABASE_URL="https://abc.supabase.co",
-        **kw,
-    )
+    base = {
+        "DATABASE_URL": "postgresql://u:p@h/db",
+        "OPENAI_API_KEY": "sk-test",
+        "SUPABASE_URL": "https://abc.supabase.co",
+    }
+    return Settings(_env_file=None, **{**base, **kw})
 
 
 def test_jwks_url_derived_from_supabase_url():
