@@ -1,3 +1,4 @@
+import logging
 import re
 
 from langsmith.wrappers import wrap_openai
@@ -5,6 +6,9 @@ from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import Settings
+from app.repositories.usage_repository import UsageRepository
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # ExtractionResult — the Pydantic schema OpenAI must fill in.
@@ -131,7 +135,9 @@ class ReliabilityAssessment(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# LLMService — owns all LLM calls in the app.
+# LLMService — the single LLM gateway: every chat and embedding call in the
+# app (and the offline scripts) goes through here, and each call writes a row
+# to llm_usage. That table is what the $5/day circuit breaker sums over.
 #
 # Stored on app.state.llm (wired in main.py lifespan), injected into routes
 # via Depends(get_llm_service) in dependencies.py.
@@ -144,15 +150,33 @@ class ReliabilityAssessment(BaseModel):
 
 
 class LLMService:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, usage: UsageRepository):
         self._settings = settings
+        self._usage = usage
         # wrap_openai patches the AsyncOpenAI client to emit LangSmith traces.
         # Tracing only activates when LANGCHAIN_TRACING_V2=true is set in .env.
         # If the env var is absent, wrap_openai is a no-op — the client works
         # normally with no tracing overhead.
         self._client = wrap_openai(AsyncOpenAI(api_key=settings.OPENAI_API_KEY))
 
-    async def extract_features(self, listing_text: str) -> ExtractionResult:
+    async def _log_usage(self, response, model: str, endpoint: str, user_id: str | None) -> None:
+        # Never fail a request that already paid for its LLM call because bookkeeping broke.
+        try:
+            u = response.usage
+            await self._usage.log(
+                user_id=user_id,
+                endpoint=endpoint,
+                model=model,
+                prompt_tokens=u.prompt_tokens,
+                completion_tokens=u.completion_tokens,
+                cost_usd=self._settings.cost_usd(model, u.prompt_tokens, u.completion_tokens),
+            )
+        except Exception:
+            logger.exception("failed to log llm_usage for %s", endpoint)
+
+    async def extract_features(
+        self, listing_text: str, endpoint: str = "unknown", user_id: str | None = None
+    ) -> ExtractionResult:
         # The system prompt defines the LLM's role and sets the conservative
         # extraction policy: return null rather than guessing. This matters
         # because a hallucinated VIN that passes the validator would cause
@@ -180,10 +204,13 @@ class LLMService:
         # .message.parsed is the validated ExtractionResult instance.
         # If parsing failed (malformed model output), it's None — we return
         # a blank result rather than crashing so /analyze degrades gracefully.
+        await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
         parsed = response.choices[0].message.parsed
         return parsed if parsed is not None else ExtractionResult()
 
-    async def generate_explanation(self, score_components: dict) -> dict:
+    async def generate_explanation(
+        self, score_components: dict, endpoint: str = "unknown", user_id: str | None = None
+    ) -> dict:
         # Unlike extract_features, this is a free-text generation task —
         # we want a natural language narrative, not a structured schema.
         # So we use a regular chat completion (not .parse()) and return
@@ -242,19 +269,26 @@ one explaining the True Monthly Cost breakdown."""
             temperature=0.4,
         )
 
+        await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
         narrative = response.choices[0].message.content or ""
         return {"narrative": narrative}
 
-    async def embed(self, text: str) -> list[float]:
+    async def embed_batch(
+        self, texts: list[str], endpoint: str = "unknown", user_id: str | None = None
+    ) -> list[list[float]]:
         # text-embedding-3-small produces 1536-dim vectors — same model used
         # to embed the corpus in embed_chunks.py. Using the same model is
         # mandatory: query and document vectors must live in the same space
         # for cosine similarity to be meaningful.
-        response = await self._client.embeddings.create(
-            model=self._settings.EMBEDDING_MODEL,
-            input=[text],
-        )
-        return response.data[0].embedding
+        model = self._settings.EMBEDDING_MODEL
+        response = await self._client.embeddings.create(model=model, input=texts)
+        await self._log_usage(response, model, endpoint, user_id)
+        return [d.embedding for d in response.data]
+
+    async def embed(
+        self, text: str, endpoint: str = "unknown", user_id: str | None = None
+    ) -> list[float]:
+        return (await self.embed_batch([text], endpoint, user_id))[0]
 
     async def score_reliability(
         self,
@@ -262,6 +296,8 @@ one explaining the True Monthly Cost breakdown."""
         make: str,
         model: str,
         year: int,
+        endpoint: str = "unknown",
+        user_id: str | None = None,
     ) -> float:
         # Build a numbered excerpt block so the LLM can reference specific chunks.
         # Including source and similarity helps the model weight NHTSA complaints
@@ -295,6 +331,7 @@ one explaining the True Monthly Cost breakdown."""
             response_format=ReliabilityAssessment,
         )
 
+        await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
         parsed = response.choices[0].message.parsed
         # Fallback to neutral 50 rather than crashing — a failed reliability
         # assessment is better treated as "no signal" than as an error.
