@@ -17,14 +17,14 @@ Requires: DATABASE_URL, OPENAI_API_KEY (+ optionally LANGCHAIN_TRACING_V2=true)
 """
 import asyncio
 import json
-import os
 from pathlib import Path
 
 import asyncpg
 import pytest
-from dotenv import load_dotenv
+from pydantic import ValidationError
 
-load_dotenv()
+from app.config import get_settings
+
 
 GOLDEN_QUESTIONS_PATH = Path(__file__).parent.parent / "eval" / "golden_rag_questions.json"
 CONTEXT_RECALL_THRESHOLD = 0.70
@@ -40,10 +40,10 @@ MIN_QUESTIONS_WITH_RESULTS = 10
 @pytest.mark.integration
 def test_rag_recall_meets_threshold():
     """Assert context_recall >= 0.70 on the 20-question golden set."""
-    if not os.environ.get("DATABASE_URL"):
-        pytest.skip("DATABASE_URL not set — skipping integration test")
-    if not os.environ.get("OPENAI_API_KEY"):
-        pytest.skip("OPENAI_API_KEY not set — skipping integration test")
+    try:
+        get_settings()
+    except ValidationError as e:
+        pytest.skip(f"settings incomplete ({e.error_count()} missing) — skipping integration test")
 
     result = asyncio.run(_run_rag_eval())
 
@@ -91,9 +91,10 @@ async def _run_rag_eval() -> dict:
 
     golden = json.loads(GOLDEN_QUESTIONS_PATH.read_text())
 
-    pool = await asyncpg.create_pool(dsn=os.environ["DATABASE_URL"])
-    embedding_repo = EmbeddingRepository(pool)
-    llm_service = LLMService()
+    settings = get_settings()
+    pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL)
+    embedding_repo = EmbeddingRepository(pool, settings.SIMILARITY_THRESHOLD)
+    llm_service = LLMService(settings)
 
     samples: list[SingleTurnSample] = []
     questions_with_results = 0
@@ -159,7 +160,7 @@ async def _run_rag_eval() -> dict:
 
     ragas_llm = llm_factory(
         "gpt-4.1-nano",
-        client=OpenAI(api_key=os.environ["OPENAI_API_KEY"]),
+        client=OpenAI(api_key=get_settings().OPENAI_API_KEY),
     )
 
     # max_workers=16: RAGAS fires up to 16 LLM scoring calls concurrently.
@@ -206,7 +207,7 @@ def _log_to_langsmith(
     single, easy-to-query event so the trend graph in LangSmith shows one data
     point per eval run rather than one per scored chunk.
     """
-    if os.environ.get("LANGCHAIN_TRACING_V2") != "true":
+    if get_settings().LANGCHAIN_TRACING_V2 != "true":
         return
     try:
         from datetime import datetime, timezone
@@ -222,7 +223,7 @@ def _log_to_langsmith(
                 "context_precision": context_precision,
                 "context_recall": context_recall,
             },
-            project_name=os.environ.get("LANGCHAIN_PROJECT", "autoagent"),
+            project_name=get_settings().LANGCHAIN_PROJECT or "autoagent",
             start_time=now,
             end_time=now,
         )

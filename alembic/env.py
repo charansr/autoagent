@@ -10,10 +10,8 @@ from alembic import context
 # access to the values within the .ini file in use.
 config = context.config
 
-import os
-from dotenv import load_dotenv
-load_dotenv()
-config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
+from app.config import get_settings
+config.set_main_option("sqlalchemy.url", get_settings().DATABASE_URL)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

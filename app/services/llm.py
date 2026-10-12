@@ -1,12 +1,11 @@
-import os
 import re
 from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 from openai import AsyncOpenAI
 from langsmith.wrappers import wrap_openai
-from dotenv import load_dotenv
 
-load_dotenv()
+from app.config import Settings
+
 
 # ---------------------------------------------------------------------------
 # ExtractionResult — the Pydantic schema OpenAI must fill in.
@@ -143,12 +142,13 @@ class ReliabilityAssessment(BaseModel):
 # ---------------------------------------------------------------------------
 
 class LLMService:
-    def __init__(self):
+    def __init__(self, settings: Settings):
+        self._settings = settings
         # wrap_openai patches the AsyncOpenAI client to emit LangSmith traces.
         # Tracing only activates when LANGCHAIN_TRACING_V2=true is set in .env.
         # If the env var is absent, wrap_openai is a no-op — the client works
         # normally with no tracing overhead.
-        self._client = wrap_openai(AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"]))
+        self._client = wrap_openai(AsyncOpenAI(api_key=settings.OPENAI_API_KEY))
 
     async def extract_features(self, listing_text: str) -> ExtractionResult:
         # The system prompt defines the LLM's role and sets the conservative
@@ -163,7 +163,7 @@ class LLMService:
         )
 
         response = await self._client.beta.chat.completions.parse(
-            model="gpt-5-nano",
+            model=self._settings.LLM_MODEL_MINI,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": listing_text},
@@ -231,7 +231,7 @@ Write three short paragraphs: one explaining the Deal Score, one explaining the 
 one explaining the True Monthly Cost breakdown."""
 
         response = await self._client.chat.completions.create(
-            model="gpt-5-nano",
+            model=self._settings.LLM_MODEL_MINI,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -249,7 +249,7 @@ one explaining the True Monthly Cost breakdown."""
         # mandatory: query and document vectors must live in the same space
         # for cosine similarity to be meaningful.
         response = await self._client.embeddings.create(
-            model="text-embedding-3-small",
+            model=self._settings.EMBEDDING_MODEL,
             input=[text],
         )
         return response.data[0].embedding
@@ -285,7 +285,7 @@ one explaining the True Monthly Cost breakdown."""
         )
 
         response = await self._client.beta.chat.completions.parse(
-            model="gpt-5-nano",
+            model=self._settings.LLM_MODEL_MINI,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
