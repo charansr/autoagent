@@ -20,6 +20,10 @@ class ListingRecord:
     status: str | None
     scraped_at: object | None
 
+    def __post_init__(self):
+        # asyncpg returns uuid.UUID for uuid columns; the API contract is string.
+        self.id = str(self.id)
+
 
 class ListingRepository:
     """
