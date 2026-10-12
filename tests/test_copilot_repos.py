@@ -2,7 +2,7 @@
 Seeds 3 listings for an existing user, exercises each repo, then deletes everything."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import asyncpg
 import pytest
@@ -43,6 +43,11 @@ async def test_copilot_feedback_saved_sql():
         assert await copilot.history(other_user, session) == []
         assert await copilot.get_listing_id(user_id, t2) == ids[0]
         assert await copilot.get_listing_id(other_user, t2) is None
+
+        # rate-limit window: counts only this user's 'user' messages, oldest first to expire
+        n, oldest = await copilot.user_message_window(user_id, timedelta(hours=1))
+        assert n >= 1 and oldest is not None
+        assert await copilot.user_message_window(other_user, timedelta(hours=1)) == (0, None)
 
         # feedback: upsert keeps one row per (user, turn) and updates the rating
         await feedback.upsert(user_id, ids[0], t1, 1, None)
