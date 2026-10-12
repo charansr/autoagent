@@ -4,6 +4,25 @@ Status: Phases 0–2 merged to `main` (Checkpoint 2 approved 2026-10-12). Phase 
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
+## Copilot latency + rate limit (post-Phase 3, on branch `phase-4-extension`)
+
+- **Per-user /chat limit (Charan chose option B).** 30 messages/hour and 150/day, counted from `copilot_turns` (role=user) so there is no new counter store; 429 `{error, reset_at}` where reset_at = oldest message in the window + window. `require_chat_quota` in `app/dependencies.py`, `CopilotRepository.user_message_window`, `CHAT_LIMIT_PER_HOUR/DAY` in settings. Tested with fakes and against the real DB (`tests/test_copilot_repos.py`, which also covers the three Phase 3 repos' SQL: all pass).
+- **Latency benchmark** (`scripts/bench_latency.py`, canned tool results, median of 3 runs, one full copilot turn = model/tool loop until the answer; spend logged to `llm_usage` as `bench:latency`). Result:
+
+  | model | turn time | $/turn | tools called? |
+  |---|---|---|---|
+  | gpt-5-nano (current default effort) | 19.0 s | 0.0014 | yes |
+  | gpt-5-nano, effort low | 4.8-7.4 s | 0.0003-0.0005 | yes |
+  | gpt-5-nano, effort minimal | 2.7 s | 0.0002 | **no (skipped both tools, answered from the scorecard only)** |
+  | gpt-5.4-nano | 2.9 s | 0.0006 | yes |
+  | gpt-5.4-mini | 2.1-2.6 s | 0.0020 | yes |
+  | gpt-4.1-mini | 2.2 s | 0.0009 | yes |
+  | gpt-4.1-nano | 2.7 s | 0.0003 | not checked |
+
+  Cause: gpt-5-nano is a reasoning model; default effort spends about 3,000 hidden reasoning tokens per turn (6 s before the first token). Non-reasoning models start in about 1 s. The 75 s seen earlier was two turns with real tools and longer outputs. `gpt-6-luna` cannot be used here: chat completions rejects function tools with its reasoning setting (it would need the Responses API). Prices for 5.4-nano/5.4-mini/4.1-mini/luna are third-party-reported; verify before relying on them. **Decision pending:** which copilot model (CLAUDE.md: ask before changing). Not yet changed: `LLM_MODEL_FULL` is still `gpt-5-nano`; a new model also needs a `LLM_PRICES` entry (unknown models use the pessimistic fallback).
+- **Jev (TypeSafe AI)** looked at: a transformer classifier returning probabilities over developer-defined options (Choice / Score / yes-no), not a text generator; waitlist at launch. Cannot replace the copilot. Possible fit: the structured-signal extraction (reliability signals) that feeds our deterministic scores, but its text-injection weakness and a new vendor dependency make it a "Later" item, not a swap.
+- **Later (UI, Phase 4/5):** show a "thinking..." state in the sidebar/web copilot from the moment the message is sent until the first token, and a visible "using market_pricing..." line from the `tool_start`/`tool_end` SSE events. Do this when building CopilotDrawer.
+
 ## Phase 3 — Copilot backend (built; Checkpoint 3 pending Charan's approval)
 
 - **Migration `0004_copilot_tables` (applied).** `copilot_turns` (one row per message, session_id groups a chat), `feedback` (one vote per user+turn, upsert), `saved_listings` (PK user+listing). RLS: own rows only. Index `ix_saved_listings_user_created` serves the dashboard's keyset pagination.
