@@ -37,7 +37,7 @@ export const CARS_COM: SiteConfig = {
   platform: "cars_com",
   title: "h1",
   price: ".price-mileage-row .price",
-  mileage: ".price-mileage-row dd",
+  mileage: ".price-mileage-row .mileage",
   description: "cars-line-clamp",
   dtFacts: ["Accidents", "Owner", "Title"],
 };
