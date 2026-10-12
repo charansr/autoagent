@@ -8,12 +8,13 @@ Run:
 
 Output: data/raw_reddit.jsonl — one JSON object per line.
 """
-import re
 import json
+import re
 import time
-import httpx
+from datetime import UTC, datetime
 from pathlib import Path
-from datetime import datetime, timezone
+
+import httpx
 
 SUBREDDITS = ["MechanicAdvice", "whatcarshouldibuy"]
 BASE_URL = "https://arctic-shift.photon-reddit.com/api"
@@ -24,7 +25,7 @@ MAX_BATCHES_PER_SUB = 20  # 20 × 100 = 2 000 posts scanned per subreddit
 
 # Start 12 months back so posts have had time to accumulate votes.
 # Paginates further into the past from there.
-_now = datetime.now(tz=timezone.utc)
+_now = datetime.now(tz=UTC)
 START_BEFORE = int((_now.replace(year=_now.year - 1)).timestamp())
 
 # Sorted longest-first so "mercedes-benz" matches before "mercedes"
@@ -120,7 +121,7 @@ def scrape() -> None:
 
                 # Paginate backwards in time: oldest post's timestamp → next `before`
                 before = min(p["created_utc"] for p in posts)
-                cutoff = datetime.fromtimestamp(before, tz=timezone.utc).date()
+                cutoff = datetime.fromtimestamp(before, tz=UTC).date()
                 print(f"  batch {batch_num + 1}: {written}/{len(posts)} kept  (cutoff={cutoff})")
                 time.sleep(0.5)
 

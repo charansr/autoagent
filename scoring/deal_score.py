@@ -1,11 +1,10 @@
 from dataclasses import dataclass
 from math import exp
-from typing import Optional
 
 
 @dataclass
 class DealScoreResult:
-    score: Optional[int]        # None means insufficient data — do not display
+    score: int | None        # None means insufficient data — do not display
     low_confidence: bool        # True when local_comps < 5 (score shown with disclosure)
     local_sub: float
     national_sub: float

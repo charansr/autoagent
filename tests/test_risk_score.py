@@ -1,6 +1,4 @@
-import pytest
-from scoring.risk_score import risk_score, RiskScoreResult
-
+from scoring.risk_score import risk_score
 
 # ---------------------------------------------------------------------------
 # Happy path — all sub-scores present

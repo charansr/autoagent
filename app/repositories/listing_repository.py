@@ -1,7 +1,8 @@
 import hashlib
 from dataclasses import dataclass
-from typing import Optional
+
 import asyncpg
+
 
 @dataclass
 class ListingRecord:
@@ -15,9 +16,9 @@ class ListingRecord:
     model: str
     mileage: int
     description: str
-    seller_info: Optional[str]
-    status: Optional[str]
-    scraped_at: Optional[object]
+    seller_info: str | None
+    status: str | None
+    scraped_at: object | None
 
 class ListingRepository:
     """
@@ -29,7 +30,7 @@ class ListingRepository:
         # This is dependency injection: the caller decides which pool to use.
         self._pool = pool
 
-    async def get_by_url_hash(self, url_hash: str) -> Optional[ListingRecord]:
+    async def get_by_url_hash(self, url_hash: str) -> ListingRecord | None:
         """
         The cache-check step in your reactive pipeline.
         Returns None if this listing has never been seen before.

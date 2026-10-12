@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
-from typing import Optional
-import httpx
 
+import httpx
 
 # Base URLs for the two separate NHTSA APIs.
 # vPIC (Vehicle Product Information Catalog) handles VIN decoding.
@@ -20,21 +19,21 @@ TIMEOUT = httpx.Timeout(5.0)
 @dataclass
 class VehicleSpecs:
     vin: str
-    year: Optional[int]
-    make: Optional[str]
-    model: Optional[str]
-    trim: Optional[str]
-    engine: Optional[str]
-    transmission: Optional[str]
-    vehicle_class: Optional[str]    # e.g. "Passenger Car", "Truck" — used by insurance estimate
+    year: int | None
+    make: str | None
+    model: str | None
+    trim: str | None
+    engine: str | None
+    transmission: str | None
+    vehicle_class: str | None    # e.g. "Passenger Car", "Truck" — used by insurance estimate
     decoded: bool = True            # False when VIN decode failed or timed out
 
 
 @dataclass
 class Complaint:
-    component: Optional[str]
+    component: str | None
     summary: str                    # free-text narrative — fed into RAG corpus
-    mileage: Optional[int]
+    mileage: int | None
 
 
 @dataclass

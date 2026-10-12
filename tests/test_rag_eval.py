@@ -17,6 +17,7 @@ Requires: DATABASE_URL, OPENAI_API_KEY (+ optionally LANGCHAIN_TRACING_V2=true)
 """
 import asyncio
 import json
+from datetime import UTC
 from pathlib import Path
 
 import asyncpg
@@ -24,7 +25,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import get_settings
-
 
 GOLDEN_QUESTIONS_PATH = Path(__file__).parent.parent / "eval" / "golden_rag_questions.json"
 CONTEXT_RECALL_THRESHOLD = 0.70
@@ -210,11 +210,11 @@ def _log_to_langsmith(
     if get_settings().LANGCHAIN_TRACING_V2 != "true":
         return
     try:
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         from langsmith import Client
         client = Client()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         client.create_run(
             name="rag-eval-aggregate",
             run_type="chain",

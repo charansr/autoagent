@@ -30,9 +30,10 @@ System design note — selective index:
 """
 import json
 import time
+from pathlib import Path
+
 import httpx
 import tiktoken
-from pathlib import Path
 
 OUT_PATH = Path("data/chunks_nhtsa.jsonl")
 BASE_URL = "https://api.nhtsa.gov/complaints/complaintsByVehicle"
@@ -202,7 +203,7 @@ def fetch_and_chunk() -> None:
             if ymm_complaints == 0:
                 skipped_ymmy += 1
 
-    print(f"\nDone.")
+    print("\nDone.")
     print(f"  {total_complaints} complaints → {total_chunks} chunks → {OUT_PATH}")
     if skipped_ymmy:
         print(f"  {skipped_ymmy} YMMs had no complaints in NHTSA (normal for some models)")

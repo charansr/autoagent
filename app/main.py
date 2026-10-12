@@ -1,17 +1,19 @@
 from contextlib import asynccontextmanager
+
+import asyncpg
 import httpx
 from fastapi import FastAPI, Request
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+
+from app.clients.nhtsa import NHTSAClient
 from app.config import get_settings
 from app.limiter import limiter
-import asyncpg
-from app.clients.nhtsa import NHTSAClient
-from app.services.llm import LLMService
 from app.routes.analyze import router as analyze_router
-from app.routes.onboard import router as onboard_router
-from app.routes.me import router as me_router
 from app.routes.explain import router as explain_router
+from app.routes.me import router as me_router
+from app.routes.onboard import router as onboard_router
+from app.services.llm import LLMService
 
 
 @asynccontextmanager

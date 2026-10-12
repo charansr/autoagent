@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
+
+from app.dependencies import get_current_user_id, get_user_repo
 from app.repositories.user_repository import UserRepository
-from app.dependencies import get_user_repo, get_current_user_id
 
 router = APIRouter()
 

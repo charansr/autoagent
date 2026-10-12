@@ -21,8 +21,9 @@ Why 300 tokens with 30-token overlap?
     counts here exactly match what OpenAI will see
 """
 import json
-import tiktoken
 from pathlib import Path
+
+import tiktoken
 
 IN_PATH  = Path("data/raw_reddit.jsonl")
 OUT_PATH = Path("data/chunks_reddit.jsonl")
