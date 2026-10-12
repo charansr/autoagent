@@ -18,7 +18,7 @@ from app.routes.explain import router as explain_router
 # can import it. key_func=get_remote_address means the limit is per IP.
 load_dotenv()
 DATABASE_URL = os.environ["DATABASE_URL"]
-JWKS_URL = "https://rhlwrsncxvtbvkigxdrz.supabase.co/auth/v1/.well-known/jwks.json"
+JWKS_URL = os.environ["SUPABASE_URL"]
 
 
 @asynccontextmanager
