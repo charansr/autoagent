@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     """Single source of config. Everything else receives this by injection
     (FastAPI Depends / constructor args) instead of reading os.environ."""
 
-    # extra="ignore": .env also holds LANGCHAIN_* vars that LangSmith reads itself.
+    # extra="ignore": .env also holds LANGSMITH_*/LANGCHAIN_* vars that LangSmith reads itself.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     DATABASE_URL: str
@@ -34,6 +34,10 @@ class Settings(BaseSettings):
 
     # LangSmith reads these straight from os.environ, so get_settings() exports them
     # (pydantic-settings doesn't populate os.environ from .env on its own).
+    # Current names are LANGSMITH_*; the older LANGCHAIN_* are still honoured.
+    LANGSMITH_TRACING: str | None = None
+    LANGSMITH_API_KEY: str | None = None
+    LANGSMITH_PROJECT: str | None = None
     LANGCHAIN_TRACING_V2: str | None = None
     LANGCHAIN_API_KEY: str | None = None
     LANGCHAIN_PROJECT: str | None = None
@@ -50,7 +54,14 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
-    for name in ("LANGCHAIN_TRACING_V2", "LANGCHAIN_API_KEY", "LANGCHAIN_PROJECT"):
+    for name in (
+        "LANGSMITH_TRACING",
+        "LANGSMITH_API_KEY",
+        "LANGSMITH_PROJECT",
+        "LANGCHAIN_TRACING_V2",
+        "LANGCHAIN_API_KEY",
+        "LANGCHAIN_PROJECT",
+    ):
         if (value := getattr(settings, name)) is not None:
             os.environ.setdefault(name, value)
     return settings

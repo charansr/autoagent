@@ -1,5 +1,5 @@
 """
-Golden regression suite — 15 realistic scoring scenarios.
+Golden regression suite — 20 realistic scoring scenarios.
 
 Each case defines all scoring inputs inline (no API calls, no DB queries)
 and asserts that outputs fall within expected ranges. If a formula change
@@ -634,6 +634,113 @@ CASE_15 = {
 # Parametrized regression runner
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Cases 16-20 (Phase 2 edge cases, approved by Charan): missing or extreme inputs.
+# ---------------------------------------------------------------------------
+_BASE_DEAL = dict(
+    listing_price=15000,
+    local_comps=CIVIC_COMPS,
+    national_comps=CIVIC_COMPS,
+    days_on_market=15,
+    listing_mileage=60000,
+    ymm_avg_mileage=65000,
+    ymm_avg_price=15000,
+)
+_BASE_RISK = dict(
+    open_recall_count=0,
+    closed_recall_count=0,
+    complaint_count=30,
+    ymm_avg_complaint_count=45,
+    owner_count=1,
+    owner_count_confidence=0.9,
+    accident_mentioned=False,
+    accident_confidence=0.9,
+)
+_BASE_COST = dict(
+    listing_price=15000,
+    epa_combined_mpg=30.0,
+    vehicle_year=2018,
+    vehicle_class="Sedan/Saloon",
+    make="Honda",
+    model="Civic",
+)
+
+CASE_16 = {
+    "label": "no VIN, no owner or accident info",
+    "deal_inputs": _BASE_DEAL,
+    "risk_inputs": {
+        **_BASE_RISK,
+        "owner_count": None,
+        "owner_count_confidence": 0.0,
+        "accident_mentioned": None,
+        "accident_confidence": 0.0,
+    },
+    "cost_inputs": _BASE_COST,
+    "expected_deal": (47, 63),
+    "expected_risk": (75, 91),
+    "expected_cost": (590, 730),
+}
+
+CASE_17 = {
+    "label": "rare model, only 3 comps, no complaints",
+    "deal_inputs": {
+        **_BASE_DEAL,
+        "listing_price": 6000,
+        "local_comps": SMALL_COMPS,
+        "national_comps": SMALL_COMPS,
+    },
+    "risk_inputs": {**_BASE_RISK, "complaint_count": 0},
+    "cost_inputs": {
+        **_BASE_COST,
+        "listing_price": 6000,
+        "epa_combined_mpg": 22.0,
+        "vehicle_year": 2008,
+        "vehicle_class": None,
+        "make": "Saab",
+        "model": "9-3",
+    },
+    "expected_deal": None,
+    "expected_risk": (92, 100),
+    "expected_cost": (440, 560),
+}
+
+CASE_18 = {
+    "label": "extreme low price ($2,500 on a $15k car)",
+    "deal_inputs": {**_BASE_DEAL, "listing_price": 2500},
+    "risk_inputs": _BASE_RISK,
+    "cost_inputs": {**_BASE_COST, "listing_price": 2500},
+    "expected_deal": (78, 94),
+    "expected_risk": (85, 100),
+    "expected_cost": (300, 410),
+}
+
+CASE_19 = {
+    "label": "no comps at all",
+    "deal_inputs": {
+        **_BASE_DEAL,
+        "local_comps": [],
+        "national_comps": [],
+        "ymm_avg_mileage": 0.0,
+        "ymm_avg_price": 0.0,
+    },
+    "risk_inputs": _BASE_RISK,
+    "cost_inputs": _BASE_COST,
+    "expected_deal": None,
+    "expected_risk": (85, 100),
+    "expected_cost": (590, 730),
+}
+
+CASE_20 = {
+    "label": "poor RAG reliability on an otherwise clean car",
+    "deal_inputs": _BASE_DEAL,
+    "risk_inputs": {**_BASE_RISK, "rag_reliability_score": 40},
+    "cost_inputs": _BASE_COST,
+    "expected_deal": (47, 63),
+    "expected_risk": (70, 86),
+    "expected_cost": (590, 730),
+}
+
+
 ALL_CASES = [
     CASE_1,
     CASE_2,
@@ -650,6 +757,11 @@ ALL_CASES = [
     CASE_13,
     CASE_14,
     CASE_15,
+    CASE_16,
+    CASE_17,
+    CASE_18,
+    CASE_19,
+    CASE_20,
 ]
 
 

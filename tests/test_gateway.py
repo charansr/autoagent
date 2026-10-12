@@ -200,6 +200,7 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
         deps.get_nhtsa_client,
         deps.get_llm_service,
         deps.get_embedding_repo,
+        deps.get_reliability_repo,
     ):
         c.app.dependency_overrides[dep] = lambda: None
     c.app.dependency_overrides[deps.get_listing_repo] = Cached
