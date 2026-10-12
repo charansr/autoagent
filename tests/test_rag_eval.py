@@ -230,14 +230,15 @@ def _log_to_langsmith(
 ) -> None:
     """
     Logs aggregate RAGAS scores to LangSmith as a standalone trace.
-    No-ops gracefully if LANGCHAIN_TRACING_V2 is not set.
+    No-ops gracefully if LangSmith tracing is not enabled.
 
     Why log separately from RAGAS trace?  RAGAS already traces each individual
     LLM scoring call. This log captures the *aggregate* metric values as a
     single, easy-to-query event so the trend graph in LangSmith shows one data
     point per eval run rather than one per scored chunk.
     """
-    if get_settings().LANGCHAIN_TRACING_V2 != "true":
+    cfg = get_settings()
+    if "true" not in (cfg.LANGSMITH_TRACING, cfg.LANGCHAIN_TRACING_V2):
         return
     try:
         from datetime import datetime
@@ -257,10 +258,10 @@ def _log_to_langsmith(
                 "context_precision": context_precision,
                 "context_recall": context_recall,
             },
-            project_name=get_settings().LANGCHAIN_PROJECT or "autoagent",
+            project_name=cfg.LANGSMITH_PROJECT or cfg.LANGCHAIN_PROJECT or "autoagent",
             start_time=now,
             end_time=now,
         )
-    except Exception:
-        # LangSmith logging is best-effort — never fail the test because of it
-        pass
+    except Exception as exc:
+        # Best-effort — never fail the test over it, but say so (a silent pass hid a missing key).
+        print(f"  WARNING: LangSmith logging failed: {exc}")
