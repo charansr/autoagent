@@ -30,6 +30,7 @@ System design note — selective index:
 """
 
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -76,6 +77,33 @@ YMMS: list[tuple[str, str]] = [
     ("Jeep", "Wrangler"),
     ("Volkswagen", "Jetta"),
     ("BMW", "3 Series"),
+]
+
+# Phase 2 breadth expansion: popular models the first 28 missed. Run with `--extra`
+# so it writes data/chunks_nhtsa_extra.jsonl and leaves the original file alone.
+EXTRA_YMMS: list[tuple[str, str]] = [
+    ("Toyota", "Highlander"),
+    ("Toyota", "Tacoma"),
+    ("Toyota", "Tundra"),
+    ("Toyota", "4Runner"),
+    ("Toyota", "Sienna"),
+    ("Honda", "Pilot"),
+    ("Honda", "Odyssey"),
+    ("Honda", "Fit"),
+    ("Mazda", "Mazda3"),
+    ("Mazda", "CX-9"),
+    ("Nissan", "Pathfinder"),
+    ("Nissan", "Frontier"),
+    ("Ford", "Fusion"),
+    ("Ford", "Edge"),
+    ("Ford", "Focus"),
+    ("Chevrolet", "Traverse"),
+    ("Chevrolet", "Cruze"),
+    ("Chevrolet", "Colorado"),
+    ("Ram", "1500"),
+    ("Dodge", "Durango"),
+    ("Subaru", "Impreza"),
+    ("Volkswagen", "Tiguan"),
 ]
 
 YEARS = range(2015, 2024)  # 2015–2023 inclusive
@@ -134,16 +162,16 @@ def fetch_complaints(make: str, model: str, year: int) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def fetch_and_chunk() -> None:
+def fetch_and_chunk(ymms: list[tuple[str, str]], out_path: Path) -> None:
     enc = tiktoken.get_encoding("cl100k_base")
-    OUT_PATH.parent.mkdir(exist_ok=True)
+    out_path.parent.mkdir(exist_ok=True)
 
     total_complaints = 0
     total_chunks = 0
     skipped_ymmy = 0
 
-    with OUT_PATH.open("w") as fout:
-        for make, model in YMMS:
+    with out_path.open("w") as fout:
+        for make, model in ymms:
             print(f"\n{make} {model}")
             ymm_complaints = 0
 
@@ -208,10 +236,13 @@ def fetch_and_chunk() -> None:
                 skipped_ymmy += 1
 
     print("\nDone.")
-    print(f"  {total_complaints} complaints → {total_chunks} chunks → {OUT_PATH}")
+    print(f"  {total_complaints} complaints → {total_chunks} chunks → {out_path}")
     if skipped_ymmy:
         print(f"  {skipped_ymmy} YMMs had no complaints in NHTSA (normal for some models)")
 
 
 if __name__ == "__main__":
-    fetch_and_chunk()
+    if "--extra" in sys.argv:
+        fetch_and_chunk(EXTRA_YMMS, Path("data/chunks_nhtsa_extra.jsonl"))
+    else:
+        fetch_and_chunk(YMMS, OUT_PATH)
