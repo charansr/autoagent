@@ -2,7 +2,19 @@
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
-## Phase 0 — Audit and hygiene (in progress; Checkpoint 0 pending)
+## Phase 1 — LLM gateway and cost guardrails (in progress; Checkpoint 1 pending)
+
+Branch `phase-1-llm-gateway`; feature branch `feat/gateway-breaker-endpoints` (PR #12).
+
+- **Gateway logging.** `LLMService(settings, usage_repo)` writes a `llm_usage` row after every chat/embedding call (user_id, endpoint, model, tokens, cost). Cost = tokens × per-model price from `Settings.LLM_PRICES`; unknown models use a pessimistic fallback so the breaker can't be blinded by a typo. A logging failure is logged, never raised. New `embed_batch`; `scripts/embed_chunks.py` and the RAG eval now go through the gateway. Files: `app/services/llm.py`, `app/repositories/usage_repository.py`, `app/config.py`.
+- **Circuit breaker.** `require_llm_budget` dependency sums today's (UTC) `llm_usage.cost_usd` via the `created_at` index; at or above `DAILY_LLM_BUDGET_USD` it returns 503 `{error, reset_at}`; warns at 80%. On `/analyze` and `/explain`. Why Postgres: no new infra (rule 11); Redis replaces the SUM in Phase 6.
+- **Endpoints.** `GET /api/v1/listings/{id}` (listing + scorecard + components + cached explanation), `GET /api/v1/quota` (per-IP `/analyze` window read from slowapi's storage, plus spend vs budget). `ANALYZE_LIMIT` shared between the decorator and `/quota`. Types regenerated.
+- **Tests.** `tests/test_gateway.py` (10): cost math, row written, logging failure tolerated, trips at budget, 80% warning, resets next UTC day, both endpoints. 73 unit tests, `make check` green. Set `asyncio_mode = auto`.
+- **Open:** (1) RAGAS judge calls use their own OpenAI client, so their spend isn't in `llm_usage`; (2) the breaker also blocks cache-hit `/analyze` calls; (3) `/quota` and `/listings/{id}` are unauthenticated like `/analyze`; (4) cost uses prompt/completion tokens only (reasoning tokens of gpt-5-nano are already inside completion_tokens).
+
+## Phase 0 — Audit and hygiene (done; Checkpoint 0 approved 2026-10-11)
+
+Decisions: `docs/` stays gitignored; similarity threshold stays 0.60; models stay `gpt-5-nano`; types stay in `packages/api-types/`.
 
 Branch `phase-0-hygiene`; one PR per item, merged into it.
 
