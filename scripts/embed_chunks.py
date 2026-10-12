@@ -4,7 +4,7 @@ using text-embedding-3-small, then stores them in the Supabase embeddings table.
 
 Run:
     source .venv/bin/activate
-    python scripts/embed_chunks.py
+    PYTHONPATH=. python scripts/embed_chunks.py
 
 Idempotent: checks which sources are already fully indexed and skips them.
 Re-run safely after a crash — only unindexed chunks will be processed.
@@ -19,16 +19,16 @@ System design concepts illustrated here:
 """
 import asyncio
 import json
-import os
 import sys
 import time
 from pathlib import Path
 
 import asyncpg
-from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
-load_dotenv()
+from app.config import get_settings
+
+settings = get_settings()
 
 # ---------------------------------------------------------------------------
 # Config
@@ -38,7 +38,7 @@ CHUNK_FILES = [
     Path("data/chunks_reddit.jsonl"),
 ]
 
-EMBED_MODEL    = "text-embedding-3-small"   # 1536 dims, $0.02/1M tokens
+EMBED_MODEL    = settings.EMBEDDING_MODEL   # 1536 dims, $0.02/1M tokens
 BATCH_SIZE     = 100    # chunks per OpenAI API call (max 2048 allowed)
 SUPER_BATCH    = 1000   # chunks per DB flush round — bounds memory to ~6 MB/round
 MAX_CONCURRENT = 10     # simultaneous OpenAI calls (rate limit: 1M TPM)
@@ -211,7 +211,7 @@ async def main() -> None:
     print()
 
     # Step 6 — idempotency check: count already-indexed rows per source.
-    db_url = os.getenv("DATABASE_URL")
+    db_url = settings.DATABASE_URL
     pool = await asyncpg.create_pool(db_url)
 
     sources = list({c.get("source") for c in all_chunks if c.get("source")})
@@ -238,7 +238,7 @@ async def main() -> None:
         input("Press Enter to start (Ctrl+C to abort)... ")
     print()
 
-    client    = AsyncOpenAI()
+    client    = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
     semaphore = asyncio.Semaphore(MAX_CONCURRENT)
 
     total  = len(to_embed)

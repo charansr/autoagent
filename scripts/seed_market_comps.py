@@ -1,15 +1,13 @@
 """
 Dev seed script — inserts 20 market comps across 5 YMM combinations.
 Run from the project root:
-    python scripts/seed_market_comps.py
+    PYTHONPATH=. python scripts/seed_market_comps.py
 """
 import asyncio
-import os
 import random
-from dotenv import load_dotenv
+from app.config import get_settings
 import asyncpg
 
-load_dotenv()
 
 # 5 YMM (Year / Make / Model) combos — 4 comps each = 20 rows total.
 # These are realistic used-car combinations that the Deal Score engine
@@ -45,7 +43,7 @@ MILEAGE_BUCKETS = [20_000, 30_000, 40_000, 50_000, 60_000, 70_000, 80_000]
 
 
 async def seed():
-    pool = await asyncpg.create_pool(dsn=os.environ["DATABASE_URL"])
+    pool = await asyncpg.create_pool(dsn=get_settings().DATABASE_URL)
 
     rows_inserted = 0
 
