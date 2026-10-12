@@ -1,8 +1,17 @@
 # PROGRESS
 
-Status: Phases 0–3 merged to `main`, plus the Phase 3 hardening branch `phase-3-hardening` (latency, per-user rate limit, `/explain` fix, model tiers, seller-draft gates). Phase 4 not started; it starts only on Charan's go.
+Status: Phases 0–3 (+ hardening) merged to `main`. Phase 4 (extension) built on branch `phase-4-extension`, awaiting Charan's manual test (Checkpoint 4).
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
+
+## Phase 4 — Browser extension (built; Checkpoint 4 = Charan's manual test)
+
+- **Scaffold.** `extension/`: Vite 5 + React 18 + TS strict + Tailwind 3 + CRXJS 3.0.0 (works with current Vite, so no manual multi-entry fallback). Tailwind 3 rather than 4 because v4's `@property` rules misbehave inside shadow roots. jsdom pinned to 25 (27 needs Node 22). Root `make lint/test` now include the extension; `make build-ext` builds `extension/dist`.
+- **Scrapers** (`src/scrapers/`). Selector config per site, pure text parsers, `scrapeListing(doc, url)` returns `{ok, listing}` or `{ok:false, reason}`. Verified on live pages in Chrome: PRD Cars.com selectors were all wrong (replaced: `h1`, `.price-mileage-row .price/.mileage`, `cars-line-clamp` for seller notes, `dt/dd` for Owner/Accidents, VIN by text). Craigslist's new URLs are `www.craigslist.org/view/d/...` (manifest covers both shapes) and it has a structured odometer attr. VIN/owners/accidents are appended to the description because the backend's extraction only reads that field. 6 fixtures (3 per site) + 1 unreadable page, all reduced captures. A live check after the fixtures caught a wrong Cars.com mileage selector; fixed.
+- **Service worker** (`src/background/`). Supabase password/refresh grants over REST with a single shared in-flight refresh; session in `chrome.storage.session`; one 401 refresh-retry; path allowlist (`/api/v1/`); SSE parsed with fetch + ReadableStream and relayed over a port, aborted when the port closes. 14 tests.
+- **Backend.** CORS allowlist (`CORS_ORIGINS`, web origins only; the extension is exempt via host_permissions). `AnalyzeResponse`/`ExplainResponse` models so the TS types are generated instead of hand-written (`response_model_exclude_unset` keeps the cache-hit response identical).
+- **Sidebar/popup.** Shadow-DOM mount, skeleton, ScoreCard bands, "estimated (no VIN)" / "low confidence" labels, ExplainPanel (cached or on demand), CopilotDrawer (thinking/"Using market_pricing…" lines, preamble text before a tool call is dropped, thumbs), Draft message (copy + mailto), Save, quota line, friendly 429/503/offline/signed-out states. Popup: login/logout, quota, web-app link. 52 vitest tests.
+- **Known gaps:** Save button doesn't know a listing was saved on an earlier visit (no endpoint for it; PUT is idempotent). Popup has no sign-up (web app, Phase 5); a brand-new Supabase user must be onboarded via `/auth/onboard` before `/auth/me` works, but `/analyze` works without it. Multi-word model names collapse to the first word. Not tested in a real Chrome install yet (that is Checkpoint 4).
 
 ## Copilot latency + rate limit (post-Phase 3, branch `phase-3-hardening`)
 
