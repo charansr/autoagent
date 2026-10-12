@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from typing import Optional
+
 import asyncpg
 
 
@@ -8,11 +8,11 @@ import asyncpg
 class ScoreRecord:
     id: str
     listing_id: str
-    deal_score: Optional[float]
-    risk_score: Optional[float]
-    monthly_cost: Optional[float]
-    score_components_json: Optional[dict]
-    explain_json: Optional[dict] = None
+    deal_score: float | None
+    risk_score: float | None
+    monthly_cost: float | None
+    score_components_json: dict | None
+    explain_json: dict | None = None
 
 
 class ScoresRepository:
@@ -22,9 +22,9 @@ class ScoresRepository:
     async def create(
         self,
         listing_id: str,
-        deal_score: Optional[float],
-        risk_score: Optional[float],
-        monthly_cost: Optional[float],
+        deal_score: float | None,
+        risk_score: float | None,
+        monthly_cost: float | None,
         score_components_json: dict,
     ) -> ScoreRecord:
         async with self._pool.acquire() as conn:
@@ -47,7 +47,9 @@ class ScoresRepository:
             deal_score=float(row["deal_score"]) if row["deal_score"] is not None else None,
             risk_score=float(row["risk_score"]) if row["risk_score"] is not None else None,
             monthly_cost=float(row["monthly_cost"]) if row["monthly_cost"] is not None else None,
-            score_components_json=json.loads(row["score_components_json"]) if row["score_components_json"] else None,
+            score_components_json=json.loads(row["score_components_json"])
+            if row["score_components_json"]
+            else None,
         )
 
     async def update_explain_json(self, listing_id: str, explain_json: dict) -> None:
@@ -58,7 +60,7 @@ class ScoresRepository:
                 listing_id,
             )
 
-    async def get_by_listing_id(self, listing_id: str) -> Optional[ScoreRecord]:
+    async def get_by_listing_id(self, listing_id: str) -> ScoreRecord | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 """
@@ -77,6 +79,8 @@ class ScoresRepository:
             deal_score=float(row["deal_score"]) if row["deal_score"] is not None else None,
             risk_score=float(row["risk_score"]) if row["risk_score"] is not None else None,
             monthly_cost=float(row["monthly_cost"]) if row["monthly_cost"] is not None else None,
-            score_components_json=json.loads(row["score_components_json"]) if row["score_components_json"] else None,
+            score_components_json=json.loads(row["score_components_json"])
+            if row["score_components_json"]
+            else None,
             explain_json=json.loads(row["explain_json"]) if row["explain_json"] else None,
         )

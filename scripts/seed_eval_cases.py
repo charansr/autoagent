@@ -10,15 +10,15 @@ computed values — they express intent. Tighten them in Phase 2 once the engine
 produces real numbers.
 
 Run from the project root:
-    python scripts/seed_eval_cases.py
+    PYTHONPATH=. python scripts/seed_eval_cases.py
 """
+
 import asyncio
 import json
-import os
-from dotenv import load_dotenv
+
 import asyncpg
 
-load_dotenv()
+from app.config import get_settings
 
 EVAL_CASES = [
     # ------------------------------------------------------------------
@@ -62,7 +62,6 @@ EVAL_CASES = [
             "If risk score is above 45, the accident penalty weight is not applying correctly."
         ),
     },
-
     # ------------------------------------------------------------------
     # Case 2: 2019 Honda Civic LX — high mileage, real VIN, dealer listing
     # Source: https://sfbay.craigslist.org/eby/ctd/d/fremont-2019-honda-civic-lx-sedan-4d/7936074083.html
@@ -106,7 +105,6 @@ EVAL_CASES = [
             "is not weighting correctly."
         ),
     },
-
     # ------------------------------------------------------------------
     # Case 3: 2020 Ford F-150 4x4 XLT — original owner, no accidents, low mileage
     # Source: https://sfbay.craigslist.org/sby/cto/d/gilroy-2020-ford-150-4x4-xlt/7936671485.html
@@ -150,7 +148,6 @@ EVAL_CASES = [
             "If risk score is above 75, check that NHTSA complaints are being factored in."
         ),
     },
-
     # ------------------------------------------------------------------
     # Case 4: 2015 Chevrolet Silverado 1500 — clean, low mileage for age, fair price
     # Source: https://sfbay.craigslist.org/pen/cto/d/san-carlos-2015-chevrolet-silverado/7937318694.html
@@ -193,7 +190,6 @@ EVAL_CASES = [
             "Risk score should be moderate — no accident, no admission of issues."
         ),
     },
-
     # ------------------------------------------------------------------
     # Case 5: 2007 Chevrolet Corvette — real VIN, clean Carfax, low mileage
     # Source: https://sfbay.craigslist.org/eby/ctd/d/albany-2007-chevrolet-corvette/7936183425.html
@@ -243,7 +239,7 @@ EVAL_CASES = [
 
 
 async def seed():
-    pool = await asyncpg.create_pool(dsn=os.environ["DATABASE_URL"])
+    pool = await asyncpg.create_pool(dsn=get_settings().DATABASE_URL)
     inserted = 0
 
     async with pool.acquire() as conn:

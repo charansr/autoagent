@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.dependencies import get_llm_service, get_scores_repo
 from app.repositories.scores_repository import ScoresRepository
 from app.services.llm import LLMService
-from app.dependencies import get_scores_repo, get_llm_service
 
 router = APIRouter()
 

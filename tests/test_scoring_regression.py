@@ -7,15 +7,17 @@ causes a case to fall outside its range, the test fails and blocks the merge.
 
 Run with: pytest tests/test_scoring_regression.py -v
 """
+
 import pytest
+
+from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
 from scoring.risk_score import risk_score
-from scoring.cost import monthly_cost
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def score_all(case: dict) -> dict:
     """Run all three scoring functions against a case dict and return results."""
@@ -27,20 +29,18 @@ def score_all(case: dict) -> dict:
 
 def assert_in_range(value, low, high, label):
     assert value is not None, f"{label}: expected a score but got None"
-    assert low <= value <= high, (
-        f"{label}: {value} outside expected range [{low}, {high}]"
-    )
+    assert low <= value <= high, f"{label}: {value} outside expected range [{low}, {high}]"
 
 
 # ---------------------------------------------------------------------------
 # Shared comp sets reused across cases
 # ---------------------------------------------------------------------------
 
-CIVIC_COMPS      = [11000, 12500, 13000, 14000, 15000, 15500, 16000, 17000, 18000]
-CAMRY_COMPS      = [14000, 15500, 16500, 17500, 18000, 19000, 20000, 21000, 22000]
-F150_COMPS       = [22000, 24000, 26000, 28000, 29000, 30000, 32000, 34000, 35000]
-SILVERADO_COMPS  = [18000, 19000, 20000, 21000, 22000, 23000, 24000, 25000, 26000]
-SMALL_COMPS      = [13000, 15000, 17000]   # < 5 → low_confidence
+CIVIC_COMPS = [11000, 12500, 13000, 14000, 15000, 15500, 16000, 17000, 18000]
+CAMRY_COMPS = [14000, 15500, 16500, 17500, 18000, 19000, 20000, 21000, 22000]
+F150_COMPS = [22000, 24000, 26000, 28000, 29000, 30000, 32000, 34000, 35000]
+SILVERADO_COMPS = [18000, 19000, 20000, 21000, 22000, 23000, 24000, 25000, 26000]
+SMALL_COMPS = [13000, 15000, 17000]  # < 5 → low_confidence
 
 
 # ---------------------------------------------------------------------------
@@ -50,19 +50,31 @@ SMALL_COMPS      = [13000, 15000, 17000]   # < 5 → low_confidence
 CASE_1 = {
     "label": "cheap clean Civic",
     "deal_inputs": dict(
-        listing_price=11500, local_comps=CIVIC_COMPS, national_comps=CIVIC_COMPS,
-        days_on_market=10, listing_mileage=40000,
-        ymm_avg_mileage=70000, ymm_avg_price=15000,
+        listing_price=11500,
+        local_comps=CIVIC_COMPS,
+        national_comps=CIVIC_COMPS,
+        days_on_market=10,
+        listing_mileage=40000,
+        ymm_avg_mileage=70000,
+        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=10, ymm_avg_complaint_count=45,
-        owner_count=1, owner_count_confidence=0.95,
-        accident_mentioned=False, accident_confidence=0.95,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=10,
+        ymm_avg_complaint_count=45,
+        owner_count=1,
+        owner_count_confidence=0.95,
+        accident_mentioned=False,
+        accident_confidence=0.95,
     ),
     "cost_inputs": dict(
-        listing_price=11500, epa_combined_mpg=32.0, vehicle_year=2019,
-        vehicle_class="Sedan/Saloon", make="Honda", model="Civic",
+        listing_price=11500,
+        epa_combined_mpg=32.0,
+        vehicle_year=2019,
+        vehicle_class="Sedan/Saloon",
+        make="Honda",
+        model="Civic",
     ),
     "expected_deal": (69, 89),
     "expected_risk": (87, 100),
@@ -77,19 +89,31 @@ CASE_1 = {
 CASE_2 = {
     "label": "at-market Camry with closed recalls",
     "deal_inputs": dict(
-        listing_price=18500, local_comps=CAMRY_COMPS, national_comps=CAMRY_COMPS,
-        days_on_market=14, listing_mileage=55000,
-        ymm_avg_mileage=60000, ymm_avg_price=18000,
+        listing_price=18500,
+        local_comps=CAMRY_COMPS,
+        national_comps=CAMRY_COMPS,
+        days_on_market=14,
+        listing_mileage=55000,
+        ymm_avg_mileage=60000,
+        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=2,
-        complaint_count=30, ymm_avg_complaint_count=60,
-        owner_count=2, owner_count_confidence=0.9,
-        accident_mentioned=False, accident_confidence=0.9,
+        open_recall_count=0,
+        closed_recall_count=2,
+        complaint_count=30,
+        ymm_avg_complaint_count=60,
+        owner_count=2,
+        owner_count_confidence=0.9,
+        accident_mentioned=False,
+        accident_confidence=0.9,
     ),
     "cost_inputs": dict(
-        listing_price=18500, epa_combined_mpg=32.0, vehicle_year=2019,
-        vehicle_class="Sedan/Saloon", make="Toyota", model="Camry",
+        listing_price=18500,
+        epa_combined_mpg=32.0,
+        vehicle_year=2019,
+        vehicle_class="Sedan/Saloon",
+        make="Toyota",
+        model="Camry",
     ),
     "expected_deal": (37, 57),
     "expected_risk": (78, 98),
@@ -104,19 +128,31 @@ CASE_2 = {
 CASE_3 = {
     "label": "overpriced F-150 with high complaints",
     "deal_inputs": dict(
-        listing_price=36000, local_comps=F150_COMPS, national_comps=F150_COMPS,
-        days_on_market=3, listing_mileage=72000,
-        ymm_avg_mileage=50000, ymm_avg_price=28000,
+        listing_price=36000,
+        local_comps=F150_COMPS,
+        national_comps=F150_COMPS,
+        days_on_market=3,
+        listing_mileage=72000,
+        ymm_avg_mileage=50000,
+        ymm_avg_price=28000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=1,
-        complaint_count=360, ymm_avg_complaint_count=120,
-        owner_count=2, owner_count_confidence=0.85,
-        accident_mentioned=False, accident_confidence=0.9,
+        open_recall_count=0,
+        closed_recall_count=1,
+        complaint_count=360,
+        ymm_avg_complaint_count=120,
+        owner_count=2,
+        owner_count_confidence=0.85,
+        accident_mentioned=False,
+        accident_confidence=0.9,
     ),
     "cost_inputs": dict(
-        listing_price=36000, epa_combined_mpg=20.0, vehicle_year=2020,
-        vehicle_class="Pickup", make="Ford", model="F-150",
+        listing_price=36000,
+        epa_combined_mpg=20.0,
+        vehicle_year=2020,
+        vehicle_class="Pickup",
+        make="Ford",
+        model="F-150",
     ),
     "expected_deal": (0, 18),
     "expected_risk": (58, 78),
@@ -131,19 +167,31 @@ CASE_3 = {
 CASE_4 = {
     "label": "Accord with open recall",
     "deal_inputs": dict(
-        listing_price=14000, local_comps=CIVIC_COMPS, national_comps=CIVIC_COMPS,
-        days_on_market=20, listing_mileage=68000,
-        ymm_avg_mileage=65000, ymm_avg_price=15000,
+        listing_price=14000,
+        local_comps=CIVIC_COMPS,
+        national_comps=CIVIC_COMPS,
+        days_on_market=20,
+        listing_mileage=68000,
+        ymm_avg_mileage=65000,
+        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
-        open_recall_count=1, closed_recall_count=0,
-        complaint_count=40, ymm_avg_complaint_count=55,
-        owner_count=1, owner_count_confidence=0.9,
-        accident_mentioned=False, accident_confidence=0.9,
+        open_recall_count=1,
+        closed_recall_count=0,
+        complaint_count=40,
+        ymm_avg_complaint_count=55,
+        owner_count=1,
+        owner_count_confidence=0.9,
+        accident_mentioned=False,
+        accident_confidence=0.9,
     ),
     "cost_inputs": dict(
-        listing_price=14000, epa_combined_mpg=30.0, vehicle_year=2017,
-        vehicle_class="Sedan/Saloon", make="Honda", model="Accord",
+        listing_price=14000,
+        epa_combined_mpg=30.0,
+        vehicle_year=2017,
+        vehicle_class="Sedan/Saloon",
+        make="Honda",
+        model="Accord",
     ),
     "expected_deal": (54, 74),
     "expected_risk": (76, 96),
@@ -158,19 +206,31 @@ CASE_4 = {
 CASE_5 = {
     "label": "Silverado with accident",
     "deal_inputs": dict(
-        listing_price=24000, local_comps=SILVERADO_COMPS, national_comps=SILVERADO_COMPS,
-        days_on_market=5, listing_mileage=118000,
-        ymm_avg_mileage=70000, ymm_avg_price=22000,
+        listing_price=24000,
+        local_comps=SILVERADO_COMPS,
+        national_comps=SILVERADO_COMPS,
+        days_on_market=5,
+        listing_mileage=118000,
+        ymm_avg_mileage=70000,
+        ymm_avg_price=22000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=1,
-        complaint_count=100, ymm_avg_complaint_count=90,
-        owner_count=3, owner_count_confidence=0.85,
-        accident_mentioned=True, accident_confidence=0.92,
+        open_recall_count=0,
+        closed_recall_count=1,
+        complaint_count=100,
+        ymm_avg_complaint_count=90,
+        owner_count=3,
+        owner_count_confidence=0.85,
+        accident_mentioned=True,
+        accident_confidence=0.92,
     ),
     "cost_inputs": dict(
-        listing_price=24000, epa_combined_mpg=18.0, vehicle_year=2015,
-        vehicle_class="Pickup", make="Chevrolet", model="Silverado 1500",
+        listing_price=24000,
+        epa_combined_mpg=18.0,
+        vehicle_year=2015,
+        vehicle_class="Pickup",
+        make="Chevrolet",
+        model="Silverado 1500",
     ),
     "expected_deal": (20, 40),
     "expected_risk": (44, 64),
@@ -185,19 +245,31 @@ CASE_5 = {
 CASE_6 = {
     "label": "low mileage at market price",
     "deal_inputs": dict(
-        listing_price=15000, local_comps=CIVIC_COMPS, national_comps=CIVIC_COMPS,
-        days_on_market=7, listing_mileage=18000,
-        ymm_avg_mileage=65000, ymm_avg_price=15000,
+        listing_price=15000,
+        local_comps=CIVIC_COMPS,
+        national_comps=CIVIC_COMPS,
+        days_on_market=7,
+        listing_mileage=18000,
+        ymm_avg_mileage=65000,
+        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=8, ymm_avg_complaint_count=45,
-        owner_count=1, owner_count_confidence=0.95,
-        accident_mentioned=False, accident_confidence=0.95,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=8,
+        ymm_avg_complaint_count=45,
+        owner_count=1,
+        owner_count_confidence=0.95,
+        accident_mentioned=False,
+        accident_confidence=0.95,
     ),
     "cost_inputs": dict(
-        listing_price=15000, epa_combined_mpg=32.0, vehicle_year=2021,
-        vehicle_class="Sedan/Saloon", make="Honda", model="Civic",
+        listing_price=15000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2021,
+        vehicle_class="Sedan/Saloon",
+        make="Honda",
+        model="Civic",
     ),
     "expected_deal": (47, 67),
     "expected_risk": (88, 100),
@@ -212,19 +284,31 @@ CASE_6 = {
 CASE_7 = {
     "label": "high mileage discounted Camry",
     "deal_inputs": dict(
-        listing_price=12000, local_comps=CAMRY_COMPS, national_comps=CAMRY_COMPS,
-        days_on_market=25, listing_mileage=130000,
-        ymm_avg_mileage=60000, ymm_avg_price=18000,
+        listing_price=12000,
+        local_comps=CAMRY_COMPS,
+        national_comps=CAMRY_COMPS,
+        days_on_market=25,
+        listing_mileage=130000,
+        ymm_avg_mileage=60000,
+        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=1,
-        complaint_count=35, ymm_avg_complaint_count=60,
-        owner_count=2, owner_count_confidence=0.8,
-        accident_mentioned=False, accident_confidence=0.85,
+        open_recall_count=0,
+        closed_recall_count=1,
+        complaint_count=35,
+        ymm_avg_complaint_count=60,
+        owner_count=2,
+        owner_count_confidence=0.8,
+        accident_mentioned=False,
+        accident_confidence=0.85,
     ),
     "cost_inputs": dict(
-        listing_price=12000, epa_combined_mpg=32.0, vehicle_year=2016,
-        vehicle_class="Sedan/Saloon", make="Toyota", model="Camry",
+        listing_price=12000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2016,
+        vehicle_class="Sedan/Saloon",
+        make="Toyota",
+        model="Camry",
     ),
     "expected_deal": (71, 91),
     "expected_risk": (77, 97),
@@ -239,21 +323,33 @@ CASE_7 = {
 CASE_8 = {
     "label": "no comps — deal score None",
     "deal_inputs": dict(
-        listing_price=23900, local_comps=[], national_comps=[],
-        days_on_market=10, listing_mileage=50000,
-        ymm_avg_mileage=55000, ymm_avg_price=22000,
+        listing_price=23900,
+        local_comps=[],
+        national_comps=[],
+        days_on_market=10,
+        listing_mileage=50000,
+        ymm_avg_mileage=55000,
+        ymm_avg_price=22000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=15, ymm_avg_complaint_count=25,
-        owner_count=1, owner_count_confidence=0.9,
-        accident_mentioned=False, accident_confidence=0.95,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=15,
+        ymm_avg_complaint_count=25,
+        owner_count=1,
+        owner_count_confidence=0.9,
+        accident_mentioned=False,
+        accident_confidence=0.95,
     ),
     "cost_inputs": dict(
-        listing_price=23900, epa_combined_mpg=19.0, vehicle_year=2007,
-        vehicle_class="Convertible/Cabriolet", make="Chevrolet", model="Corvette",
+        listing_price=23900,
+        epa_combined_mpg=19.0,
+        vehicle_year=2007,
+        vehicle_class="Convertible/Cabriolet",
+        make="Chevrolet",
+        model="Corvette",
     ),
-    "expected_deal": None,       # None = insufficient data, not a score range
+    "expected_deal": None,  # None = insufficient data, not a score range
     "expected_risk": (82, 100),
     "expected_cost": (840, 1055),
 }
@@ -266,19 +362,31 @@ CASE_8 = {
 CASE_9 = {
     "label": "low confidence — few local comps",
     "deal_inputs": dict(
-        listing_price=14000, local_comps=SMALL_COMPS, national_comps=CIVIC_COMPS,
-        days_on_market=14, listing_mileage=60000,
-        ymm_avg_mileage=65000, ymm_avg_price=15000,
+        listing_price=14000,
+        local_comps=SMALL_COMPS,
+        national_comps=CIVIC_COMPS,
+        days_on_market=14,
+        listing_mileage=60000,
+        ymm_avg_mileage=65000,
+        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=20, ymm_avg_complaint_count=45,
-        owner_count=None, owner_count_confidence=0.0,
-        accident_mentioned=None, accident_confidence=0.0,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=20,
+        ymm_avg_complaint_count=45,
+        owner_count=None,
+        owner_count_confidence=0.0,
+        accident_mentioned=None,
+        accident_confidence=0.0,
     ),
     "cost_inputs": dict(
-        listing_price=14000, epa_combined_mpg=32.0, vehicle_year=2018,
-        vehicle_class="Sedan/Saloon", make="Honda", model="Civic",
+        listing_price=14000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2018,
+        vehicle_class="Sedan/Saloon",
+        make="Honda",
+        model="Civic",
     ),
     "expected_deal": (52, 72),
     "expected_risk": (79, 99),
@@ -293,22 +401,34 @@ CASE_9 = {
 CASE_10 = {
     "label": "three open recalls",
     "deal_inputs": dict(
-        listing_price=15000, local_comps=CAMRY_COMPS, national_comps=CAMRY_COMPS,
-        days_on_market=30, listing_mileage=55000,
-        ymm_avg_mileage=60000, ymm_avg_price=18000,
+        listing_price=15000,
+        local_comps=CAMRY_COMPS,
+        national_comps=CAMRY_COMPS,
+        days_on_market=30,
+        listing_mileage=55000,
+        ymm_avg_mileage=60000,
+        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
-        open_recall_count=3, closed_recall_count=0,
-        complaint_count=40, ymm_avg_complaint_count=60,
-        owner_count=2, owner_count_confidence=0.9,
-        accident_mentioned=False, accident_confidence=0.9,
+        open_recall_count=3,
+        closed_recall_count=0,
+        complaint_count=40,
+        ymm_avg_complaint_count=60,
+        owner_count=2,
+        owner_count_confidence=0.9,
+        accident_mentioned=False,
+        accident_confidence=0.9,
     ),
     "cost_inputs": dict(
-        listing_price=15000, epa_combined_mpg=32.0, vehicle_year=2017,
-        vehicle_class="Sedan/Saloon", make="Toyota", model="Camry",
+        listing_price=15000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2017,
+        vehicle_class="Sedan/Saloon",
+        make="Toyota",
+        model="Camry",
     ),
-    "expected_deal": (73, 93),   # price is below market
-    "expected_risk": (64, 84),   # recall penalty pulls risk down
+    "expected_deal": (73, 93),  # price is below market
+    "expected_risk": (64, 84),  # recall penalty pulls risk down
     "expected_cost": (545, 755),
 }
 
@@ -320,22 +440,34 @@ CASE_10 = {
 CASE_11 = {
     "label": "five owners",
     "deal_inputs": dict(
-        listing_price=14000, local_comps=CIVIC_COMPS, national_comps=CIVIC_COMPS,
-        days_on_market=40, listing_mileage=95000,
-        ymm_avg_mileage=70000, ymm_avg_price=15000,
+        listing_price=14000,
+        local_comps=CIVIC_COMPS,
+        national_comps=CIVIC_COMPS,
+        days_on_market=40,
+        listing_mileage=95000,
+        ymm_avg_mileage=70000,
+        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=20, ymm_avg_complaint_count=45,
-        owner_count=5, owner_count_confidence=0.9,
-        accident_mentioned=False, accident_confidence=0.9,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=20,
+        ymm_avg_complaint_count=45,
+        owner_count=5,
+        owner_count_confidence=0.9,
+        accident_mentioned=False,
+        accident_confidence=0.9,
     ),
     "cost_inputs": dict(
-        listing_price=14000, epa_combined_mpg=32.0, vehicle_year=2016,
-        vehicle_class="Sedan/Saloon", make="Honda", model="Civic",
+        listing_price=14000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2016,
+        vehicle_class="Sedan/Saloon",
+        make="Honda",
+        model="Civic",
     ),
     "expected_deal": (55, 75),
-    "expected_risk": (64, 84),   # owner_sub=0 pulls risk down significantly
+    "expected_risk": (64, 84),  # owner_sub=0 pulls risk down significantly
     "expected_cost": (520, 730),
 }
 
@@ -348,22 +480,34 @@ CASE_11 = {
 CASE_12 = {
     "label": "no LLM signals — weight redistribution",
     "deal_inputs": dict(
-        listing_price=16000, local_comps=CAMRY_COMPS, national_comps=CAMRY_COMPS,
-        days_on_market=14, listing_mileage=60000,
-        ymm_avg_mileage=60000, ymm_avg_price=18000,
+        listing_price=16000,
+        local_comps=CAMRY_COMPS,
+        national_comps=CAMRY_COMPS,
+        days_on_market=14,
+        listing_mileage=60000,
+        ymm_avg_mileage=60000,
+        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=30, ymm_avg_complaint_count=60,
-        owner_count=None, owner_count_confidence=0.0,
-        accident_mentioned=None, accident_confidence=0.0,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=30,
+        ymm_avg_complaint_count=60,
+        owner_count=None,
+        owner_count_confidence=0.0,
+        accident_mentioned=None,
+        accident_confidence=0.0,
     ),
     "cost_inputs": dict(
-        listing_price=16000, epa_combined_mpg=32.0, vehicle_year=2018,
-        vehicle_class="Sedan/Saloon", make="Toyota", model="Camry",
+        listing_price=16000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2018,
+        vehicle_class="Sedan/Saloon",
+        make="Toyota",
+        model="Camry",
     ),
     "expected_deal": (59, 79),
-    "expected_risk": (78, 98),   # clean car, just no LLM data
+    "expected_risk": (78, 98),  # clean car, just no LLM data
     "expected_cost": (570, 780),
 }
 
@@ -375,19 +519,31 @@ CASE_12 = {
 CASE_13 = {
     "label": "extreme bargain pricing",
     "deal_inputs": dict(
-        listing_price=5000, local_comps=CAMRY_COMPS, national_comps=CAMRY_COMPS,
-        days_on_market=1, listing_mileage=60000,
-        ymm_avg_mileage=60000, ymm_avg_price=18000,
+        listing_price=5000,
+        local_comps=CAMRY_COMPS,
+        national_comps=CAMRY_COMPS,
+        days_on_market=1,
+        listing_mileage=60000,
+        ymm_avg_mileage=60000,
+        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=10, ymm_avg_complaint_count=60,
-        owner_count=1, owner_count_confidence=0.9,
-        accident_mentioned=False, accident_confidence=0.9,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=10,
+        ymm_avg_complaint_count=60,
+        owner_count=1,
+        owner_count_confidence=0.9,
+        accident_mentioned=False,
+        accident_confidence=0.9,
     ),
     "cost_inputs": dict(
-        listing_price=5000, epa_combined_mpg=32.0, vehicle_year=2015,
-        vehicle_class="Sedan/Saloon", make="Toyota", model="Camry",
+        listing_price=5000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2015,
+        vehicle_class="Sedan/Saloon",
+        make="Toyota",
+        model="Camry",
     ),
     "expected_deal": (71, 91),
     "expected_risk": (88, 100),
@@ -402,19 +558,31 @@ CASE_13 = {
 CASE_14 = {
     "label": "extreme overpricing",
     "deal_inputs": dict(
-        listing_price=50000, local_comps=CAMRY_COMPS, national_comps=CAMRY_COMPS,
-        days_on_market=2, listing_mileage=50000,
-        ymm_avg_mileage=60000, ymm_avg_price=18000,
+        listing_price=50000,
+        local_comps=CAMRY_COMPS,
+        national_comps=CAMRY_COMPS,
+        days_on_market=2,
+        listing_mileage=50000,
+        ymm_avg_mileage=60000,
+        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
-        open_recall_count=0, closed_recall_count=0,
-        complaint_count=30, ymm_avg_complaint_count=60,
-        owner_count=1, owner_count_confidence=0.9,
-        accident_mentioned=False, accident_confidence=0.9,
+        open_recall_count=0,
+        closed_recall_count=0,
+        complaint_count=30,
+        ymm_avg_complaint_count=60,
+        owner_count=1,
+        owner_count_confidence=0.9,
+        accident_mentioned=False,
+        accident_confidence=0.9,
     ),
     "cost_inputs": dict(
-        listing_price=50000, epa_combined_mpg=32.0, vehicle_year=2022,
-        vehicle_class="Sedan/Saloon", make="Toyota", model="Camry",
+        listing_price=50000,
+        epa_combined_mpg=32.0,
+        vehicle_year=2022,
+        vehicle_class="Sedan/Saloon",
+        make="Toyota",
+        model="Camry",
     ),
     "expected_deal": (0, 22),
     "expected_risk": (83, 100),  # clean car, just overpriced
@@ -430,19 +598,31 @@ CASE_14 = {
 CASE_15 = {
     "label": "worst case — all red flags",
     "deal_inputs": dict(
-        listing_price=35000, local_comps=F150_COMPS, national_comps=F150_COMPS,
-        days_on_market=2, listing_mileage=150000,
-        ymm_avg_mileage=60000, ymm_avg_price=28000,
+        listing_price=35000,
+        local_comps=F150_COMPS,
+        national_comps=F150_COMPS,
+        days_on_market=2,
+        listing_mileage=150000,
+        ymm_avg_mileage=60000,
+        ymm_avg_price=28000,
     ),
     "risk_inputs": dict(
-        open_recall_count=3, closed_recall_count=0,
-        complaint_count=400, ymm_avg_complaint_count=120,
-        owner_count=5, owner_count_confidence=0.9,
-        accident_mentioned=True, accident_confidence=0.95,
+        open_recall_count=3,
+        closed_recall_count=0,
+        complaint_count=400,
+        ymm_avg_complaint_count=120,
+        owner_count=5,
+        owner_count_confidence=0.9,
+        accident_mentioned=True,
+        accident_confidence=0.95,
     ),
     "cost_inputs": dict(
-        listing_price=35000, epa_combined_mpg=20.0, vehicle_year=2018,
-        vehicle_class="Pickup", make="Ford", model="F-150",
+        listing_price=35000,
+        epa_combined_mpg=20.0,
+        vehicle_year=2018,
+        vehicle_class="Pickup",
+        make="Ford",
+        model="F-150",
     ),
     "expected_deal": (0, 22),
     "expected_risk": (0, 30),
@@ -455,9 +635,21 @@ CASE_15 = {
 # ---------------------------------------------------------------------------
 
 ALL_CASES = [
-    CASE_1, CASE_2, CASE_3, CASE_4, CASE_5,
-    CASE_6, CASE_7, CASE_8, CASE_9, CASE_10,
-    CASE_11, CASE_12, CASE_13, CASE_14, CASE_15,
+    CASE_1,
+    CASE_2,
+    CASE_3,
+    CASE_4,
+    CASE_5,
+    CASE_6,
+    CASE_7,
+    CASE_8,
+    CASE_9,
+    CASE_10,
+    CASE_11,
+    CASE_12,
+    CASE_13,
+    CASE_14,
+    CASE_15,
 ]
 
 

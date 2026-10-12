@@ -1,3 +1,13 @@
 .env
 docs/
 data/
+graphify-out/
+.claude/settings.local.json
+.benchmarks/
+.DS_Store
+openapi.json
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.venv/

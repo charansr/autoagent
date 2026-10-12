@@ -1,30 +1,30 @@
 import json
 from dataclasses import dataclass, field
-from typing import Optional
-import asyncpg
 
-# Minimum cosine similarity for a retrieval result to be considered reliable.
-# Below this threshold the top chunk is too semantically distant — the corpus
-# has no meaningful data for this YMM query. The caller treats an empty
-# return value as rag_reliability_score=None and redistributes its weight.
-SIMILARITY_THRESHOLD = 0.60
+import asyncpg
 
 
 @dataclass
 class EmbeddingChunk:
     content: str
     source: str
-    make: Optional[str]
-    model: Optional[str]
-    year_min: Optional[int]
-    year_max: Optional[int]
+    make: str | None
+    model: str | None
+    year_min: int | None
+    year_max: int | None
     tags: list[str] = field(default_factory=list)
-    similarity: float = 0.0   # cosine similarity 0–1; caller uses this for threshold gating
+    similarity: float = 0.0  # cosine similarity 0–1; caller uses this for threshold gating
 
 
 class EmbeddingRepository:
-    def __init__(self, pool: asyncpg.Pool):
+    def __init__(self, pool: asyncpg.Pool, similarity_threshold: float):
+        # Minimum cosine similarity for a retrieval result to be considered reliable
+        # (Settings.SIMILARITY_THRESHOLD). Below it the top chunk is too semantically
+        # distant — the corpus has no meaningful data for this YMM query. The caller
+        # treats an empty return value as rag_reliability_score=None and redistributes
+        # its weight.
         self._pool = pool
+        self._similarity_threshold = similarity_threshold
 
     async def search(
         self,
@@ -33,7 +33,7 @@ class EmbeddingRepository:
         year: int,
         query_embedding: list[float],
         limit: int = 5,
-        min_similarity: float = SIMILARITY_THRESHOLD,
+        min_similarity: float | None = None,
     ) -> list[EmbeddingChunk]:
         # Serialize the query vector the same way we serialise stored vectors:
         # a JSON array string cast to ::vector(1536) in SQL.
@@ -86,7 +86,11 @@ class EmbeddingRepository:
                 ORDER  BY embedding <=> $1::vector(1536)
                 LIMIT  $5
                 """,
-                query_vec, make, model, year, limit,
+                query_vec,
+                make,
+                model,
+                year,
+                limit,
             )
 
         chunks = [
@@ -103,6 +107,8 @@ class EmbeddingRepository:
             for row in rows
         ]
 
+        if min_similarity is None:
+            min_similarity = self._similarity_threshold
         # Threshold gate: if the best chunk doesn't clear min_similarity,
         # the corpus has nothing reliable for this query. Return [] so the
         # caller can set rag_reliability_score=None and redistribute weight.
