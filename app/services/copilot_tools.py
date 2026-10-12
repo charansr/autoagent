@@ -91,7 +91,11 @@ class CostArgs(BaseModel):
 
 
 class DraftArgs(BaseModel):
-    goal: str = Field(default="", description="Anything extra the buyer wants to ask or say")
+    goal: str = Field(
+        default="",
+        max_length=200,
+        description="One short sentence: anything extra the buyer wants to ask",
+    )
 
 
 class CompareArgs(BaseModel):

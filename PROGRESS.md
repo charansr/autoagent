@@ -1,8 +1,20 @@
 # PROGRESS
 
-Status: Phases 0–2 built and merged to `main`. Next: Phase 3 (copilot backend), after Checkpoint 2 approval.
+Status: Phases 0–2 merged to `main` (Checkpoint 2 approved 2026-10-12). Phase 3 (copilot backend) built on branch `phase-3-copilot-backend`; Checkpoint 3 pending.
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
+
+## Phase 3 — Copilot backend (built; Checkpoint 3 pending Charan's approval)
+
+- **Migration `0004_copilot_tables` (applied).** `copilot_turns` (one row per message, session_id groups a chat), `feedback` (one vote per user+turn, upsert), `saved_listings` (PK user+listing). RLS: own rows only. Index `ix_saved_listings_user_created` serves the dashboard's keyset pagination.
+- **Gateway.** `LLMService.chat_stream` (one streamed model turn, assembles tool-call deltas, logs usage from the final chunk) and `complete` (one-shot text). Still the only place that talks to OpenAI.
+- **Agent.** `app/services/copilot_agent.py`: hand-built LangGraph `StateGraph` (model ↔ tools). Not the prebuilt ReAct agent, so every model call goes through the gateway and the limits are explicit: max 5 tool rounds, and the same tool+args twice stops tool use and forces a final answer (the model is then called with no tools). Tokens/tool events leave the graph through `get_stream_writer()` (stream_mode "custom").
+- **Tools.** `app/services/copilot_tools.py`: 7 tools (vin_lookup, market_pricing, rag_retrieval, listing_parser, cost_estimator, seller_drafter, comparison_tool), each a Pydantic input model plus a thin async function. `Tool.run` never raises: bad args or a failing dependency becomes `{"error"}` the model can read. Numbers come only from the DB, NHTSA, or `scoring.cost`.
+- **Endpoints.** `POST /api/v1/chat/{id}` (SSE: token, tool_start, tool_end, done{turn_id, session_id}, error; `: heartbeat` comment every 15 s; budget-gated; history from `copilot_turns`), `POST /compare`, `POST /seller-draft/{id}`, `POST /feedback`, `PUT|DELETE /listings/{id}/save`, `GET /dashboard/listings` (opaque cursor over (saved_at, id)). Files: `app/routes/chat.py`, `app/routes/actions.py`, `app/services/listing_actions.py`. Types regenerated.
+- **Seller draft rules (PRD §7.5).** Counter-offer is computed in Python (`plan_draft`): only if Deal Score < 60, comps exist and market average < asking price; rounded to $50; the LLM is told the exact figure. No VIN in the description → the draft asks for it. Craigslist → `mailto:` payload (no recipient: Craigslist relays mail), Cars.com → copyable text. Never sent.
+- **Tests.** `tests/test_copilot.py` (19, scripted fake chat model, no network): tool→answer event order, tools read real data, loop stop, round cap, bad args, unknown tool, gateway delta assembly, heartbeat, SSE persistence/history, error event, 404/503, draft rules, compare, feedback ownership, save, cursor paging. `tests/test_copilot_integration.py` is the live smoke test. 108+ unit tests, `make check` green.
+- **Live run.** 2-turn session on a seeded listing: about $0.007 total, about 75 s for both turns (gpt-5-nano reasoning is slow; the first token takes seconds). Seed data is removed afterwards.
+- **Open / known:** (1) text the model writes before a tool call is also streamed, so the UI will see it concatenated with the final answer; (2) `/seller-draft` and the tool share one code path, but the model sometimes writes its own draft instead of calling `seller_drafter`; (3) latency; (4) tests for the real SQL in the three new repos are not written (they are only exercised by faked unit tests and the smoke test, which covers `copilot_turns` only); (5) no per-user rate limit on `/chat` beyond the $5/day budget.
 
 ## Phase 2 — Finish and harden RAG (done; Checkpoint 2 pending Charan's approval; merged to `main`)
 
