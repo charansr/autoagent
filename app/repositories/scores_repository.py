@@ -14,6 +14,10 @@ class ScoreRecord:
     score_components_json: dict | None
     explain_json: dict | None = None
 
+    def __post_init__(self):
+        self.id = str(self.id)
+        self.listing_id = str(self.listing_id)
+
 
 class ScoresRepository:
     def __init__(self, pool: asyncpg.Pool):
