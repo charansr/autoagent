@@ -9,10 +9,13 @@ from slowapi.errors import RateLimitExceeded
 from app.clients.nhtsa import NHTSAClient
 from app.config import get_settings
 from app.limiter import limiter
+from app.repositories.usage_repository import UsageRepository
 from app.routes.analyze import router as analyze_router
 from app.routes.explain import router as explain_router
+from app.routes.listings import router as listings_router
 from app.routes.me import router as me_router
 from app.routes.onboard import router as onboard_router
+from app.routes.quota import router as quota_router
 from app.services.llm import LLMService
 
 
@@ -25,7 +28,8 @@ async def lifespan(app: FastAPI):
         response = await client.get(settings.jwks_url)
         app.state.jwks = response.json()
     app.state.nhtsa = NHTSAClient()
-    app.state.llm = LLMService(settings)
+    app.state.usage = UsageRepository(app.state.pool)
+    app.state.llm = LLMService(settings, app.state.usage)
     yield
     await app.state.nhtsa.close()
     await app.state.pool.close()
@@ -40,6 +44,8 @@ app.include_router(analyze_router)
 app.include_router(onboard_router)
 app.include_router(me_router)
 app.include_router(explain_router)
+app.include_router(listings_router)
+app.include_router(quota_router)
 
 
 @app.get("/health")

@@ -25,9 +25,10 @@ import time
 from pathlib import Path
 
 import asyncpg
-from openai import AsyncOpenAI
 
 from app.config import get_settings
+from app.repositories.usage_repository import UsageRepository
+from app.services.llm import LLMService
 
 settings = get_settings()
 
@@ -39,7 +40,6 @@ CHUNK_FILES = [
     Path("data/chunks_reddit.jsonl"),
 ]
 
-EMBED_MODEL = settings.EMBEDDING_MODEL  # 1536 dims, $0.02/1M tokens
 BATCH_SIZE = 100  # chunks per OpenAI API call (max 2048 allowed)
 SUPER_BATCH = 1000  # chunks per DB flush round — bounds memory to ~6 MB/round
 MAX_CONCURRENT = 10  # simultaneous OpenAI calls (rate limit: 1M TPM)
@@ -129,7 +129,7 @@ async def already_indexed(pool: asyncpg.Pool, source: str) -> int:
 
 
 async def embed_one_batch(
-    client: AsyncOpenAI,
+    llm: LLMService,
     semaphore: asyncio.Semaphore,
     texts: list[str],
 ) -> list[list[float]]:
@@ -137,18 +137,17 @@ async def embed_one_batch(
     # The semaphore is the only thing preventing us from firing all 1113
     # batches simultaneously — without it, we'd get a 429 rate-limit error.
     async with semaphore:
-        resp = await client.embeddings.create(model=EMBED_MODEL, input=texts)
-        return [e.embedding for e in resp.data]
+        return await llm.embed_batch(texts, endpoint="script:embed_chunks")
 
 
 async def embed_super_batch(
-    client: AsyncOpenAI,
+    llm: LLMService,
     semaphore: asyncio.Semaphore,
     chunks: list[dict],
 ) -> list[list[float]]:
     # Step 4: split 1000 chunks into 10 sub-batches of 100, embed concurrently.
     sub_batches = [chunks[i : i + BATCH_SIZE] for i in range(0, len(chunks), BATCH_SIZE)]
-    tasks = [embed_one_batch(client, semaphore, [c["content"] for c in sb]) for sb in sub_batches]
+    tasks = [embed_one_batch(llm, semaphore, [c["content"] for c in sb]) for sb in sub_batches]
     results = await asyncio.gather(*tasks)
     # Flatten: [[emb, emb, ...], [emb, emb, ...], ...] → [emb, emb, ...]
     embeddings: list[list[float]] = []
@@ -239,7 +238,7 @@ async def main() -> None:
         input("Press Enter to start (Ctrl+C to abort)... ")
     print()
 
-    client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+    llm = LLMService(settings, UsageRepository(pool))  # logs to llm_usage like the API does
     semaphore = asyncio.Semaphore(MAX_CONCURRENT)
 
     total = len(to_embed)
@@ -250,7 +249,7 @@ async def main() -> None:
         super_batch = to_embed[i : i + SUPER_BATCH]
 
         # Embed concurrently (10 API calls in parallel)
-        embeddings = await embed_super_batch(client, semaphore, super_batch)
+        embeddings = await embed_super_batch(llm, semaphore, super_batch)
 
         # Write to DB
         await insert_batch(pool, super_batch, embeddings)
