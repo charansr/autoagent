@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import asyncpg
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -41,6 +42,12 @@ app = FastAPI(lifespan=lifespan)
 # Limiter is created at module level so the route decorator in analyze.py
 # can import it. key_func=get_remote_address means the limit is per IP.
 app.state.limiter = limiter
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().CORS_ORIGINS,
+    allow_headers=["authorization", "content-type"],
+    allow_methods=["*"],
+)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(analyze_router)
 app.include_router(onboard_router)
