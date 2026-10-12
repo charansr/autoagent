@@ -90,6 +90,7 @@ async def _run_rag_eval() -> dict:
     from ragas.metrics._context_recall import LLMContextRecall
 
     from app.repositories.embedding_repository import EmbeddingRepository
+    from app.repositories.usage_repository import UsageRepository
     from app.services.llm import LLMService
 
     golden = json.loads(GOLDEN_QUESTIONS_PATH.read_text())
@@ -97,7 +98,7 @@ async def _run_rag_eval() -> dict:
     settings = get_settings()
     pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL)
     embedding_repo = EmbeddingRepository(pool, settings.SIMILARITY_THRESHOLD)
-    llm_service = LLMService(settings)
+    llm_service = LLMService(settings, UsageRepository(pool))
 
     samples: list[SingleTurnSample] = []
     questions_with_results = 0
@@ -108,7 +109,7 @@ async def _run_rag_eval() -> dict:
         # keeps the test faithful to real retrieval behavior and dramatically
         # improves recall — "What CVT problems does the 2019 Altima have?"
         # matches POWER TRAIN chunks far better than "reliability problems issues".
-        query_embedding = await llm_service.embed(case["question"])
+        query_embedding = await llm_service.embed(case["question"], endpoint="eval:rag")
 
         chunks = await embedding_repo.search(
             make=case["make"],
