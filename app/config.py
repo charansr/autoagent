@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "text-embedding-3-small"  # 1536 dims; must match the corpus
 
     DAILY_LLM_BUDGET_USD: float = 5.0
+    # USD per 1M tokens as (input, output). Prices drift, so they live in config.
+    LLM_PRICES: dict[str, tuple[float, float]] = {
+        "gpt-5-nano": (0.05, 0.40),
+        "text-embedding-3-small": (0.02, 0.0),
+    }
+    # Unknown model => assume expensive, so a typo'd model name can't make spend look free.
+    LLM_PRICE_FALLBACK: tuple[float, float] = (5.0, 15.0)
     # Minimum cosine similarity for a retrieved chunk to count as reliable.
     SIMILARITY_THRESHOLD: float = 0.60
 
@@ -29,6 +36,10 @@ class Settings(BaseSettings):
     LANGCHAIN_TRACING_V2: str | None = None
     LANGCHAIN_API_KEY: str | None = None
     LANGCHAIN_PROJECT: str | None = None
+
+    def cost_usd(self, model: str, prompt_tokens: int, completion_tokens: int) -> float:
+        p_in, p_out = self.LLM_PRICES.get(model, self.LLM_PRICE_FALLBACK)
+        return (prompt_tokens * p_in + completion_tokens * p_out) / 1_000_000
 
     @property
     def jwks_url(self) -> str:
