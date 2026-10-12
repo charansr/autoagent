@@ -1,3 +1,6 @@
+import logging
+from datetime import UTC, datetime, timedelta
+
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
@@ -7,8 +10,11 @@ from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.scores_repository import ScoresRepository
+from app.repositories.usage_repository import UsageRepository
 from app.repositories.user_repository import UserRepository
 from app.services.llm import LLMService
+
+logger = logging.getLogger(__name__)
 
 
 def get_nhtsa_client(request: Request) -> NHTSAClient:
@@ -57,3 +63,28 @@ def get_current_user_id(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
         ) from None
+
+
+def get_usage_repo(request: Request) -> UsageRepository:
+    return request.app.state.usage
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+async def require_llm_budget(request: Request) -> None:
+    """Circuit breaker: 503 once today's (UTC) LLM spend reaches the daily budget.
+    Postgres SUM over llm_usage, no Redis (rule 11); Phase 6 swaps in a Redis counter."""
+    now = _utcnow()
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    budget = request.app.state.settings.DAILY_LLM_BUDGET_USD
+    spent = await request.app.state.usage.spend_since(start)
+    if spent >= budget:
+        reset_at = (start + timedelta(days=1)).isoformat()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"error": "daily LLM budget reached", "reset_at": reset_at},
+        )
+    if spent >= 0.8 * budget:
+        logger.warning("LLM spend $%.2f is over 80%% of the $%.2f daily budget", spent, budget)

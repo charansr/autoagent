@@ -13,8 +13,9 @@ from app.dependencies import (
     get_market_comps_repo,
     get_nhtsa_client,
     get_scores_repo,
+    require_llm_budget,
 )
-from app.limiter import limiter
+from app.limiter import ANALYZE_LIMIT, limiter
 from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
@@ -25,6 +26,7 @@ from scoring.deal_score import deal_score
 from scoring.risk_score import risk_score
 
 router = APIRouter()
+EP = "/api/v1/analyze"  # llm_usage.endpoint label
 
 # ---------------------------------------------------------------------------
 # YMM average complaint counts — used to normalise the NHTSA complaint
@@ -76,8 +78,8 @@ class ListingPayload(BaseModel):
     user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
 
 
-@router.post("/api/v1/analyze")
-@limiter.limit("10/hour")
+@router.post("/api/v1/analyze", dependencies=[Depends(require_llm_budget)])
+@limiter.limit(ANALYZE_LIMIT)
 async def analyze_listing(
     request: Request,
     listing: ListingPayload,
@@ -108,11 +110,14 @@ async def analyze_listing(
     # NHTSA chunks also start with YMM, which dramatically improves cosine
     # similarity vs a generic query like "transmission failure".
     features, complaints, vin_report, comps, query_embedding = await asyncio.gather(
-        llm.extract_features(listing.description),
+        llm.extract_features(listing.description, endpoint=EP),
         nhtsa.get_complaints(listing.make, listing.model, listing.year),
         nhtsa.get_recalls(listing.make, listing.model, listing.year),
         comps_repo.get_comps(listing.make, listing.model, listing.year),
-        llm.embed(f"{listing.year} {listing.make} {listing.model} reliability problems issues"),
+        llm.embed(
+            f"{listing.year} {listing.make} {listing.model} reliability problems issues",
+            endpoint=EP,
+        ),
     )
 
     # --- RAG reliability lookup (sequential — depends on query_embedding) ---
@@ -130,7 +135,7 @@ async def analyze_listing(
     rag_reliability_score: float | None = None
     if rag_chunks:
         rag_reliability_score = await llm.score_reliability(
-            rag_chunks, listing.make, listing.model, listing.year
+            rag_chunks, listing.make, listing.model, listing.year, endpoint=EP
         )
 
     # --- VIN decode (sequential — depends on features.vin) ---

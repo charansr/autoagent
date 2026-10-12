@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.dependencies import get_llm_service, get_scores_repo
+from app.dependencies import get_llm_service, get_scores_repo, require_llm_budget
 from app.repositories.scores_repository import ScoresRepository
 from app.services.llm import LLMService
 
 router = APIRouter()
 
 
-@router.post("/api/v1/listings/{listing_id}/explain")
+@router.post("/api/v1/listings/{listing_id}/explain", dependencies=[Depends(require_llm_budget)])
 async def explain_listing(
     listing_id: str,
     scores_repo: ScoresRepository = Depends(get_scores_repo),
@@ -42,7 +42,9 @@ async def explain_listing(
             detail="Score components missing — cannot generate explanation.",
         )
 
-    explanation = await llm.generate_explanation(score_record.score_components_json)
+    explanation = await llm.generate_explanation(
+        score_record.score_components_json, endpoint="/api/v1/listings/{id}/explain"
+    )
 
     # --- Persist and return ---
     # Write the narrative back to the scores row so future calls are free.
