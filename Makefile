@@ -20,11 +20,11 @@ migrate:
 # Pydantic -> OpenAPI -> TS types (CLAUDE.md rule 3). No running server needed.
 gen-types:
 	PYTHONPATH=. $(PY)/python scripts/dump_openapi.py
-	npx --yes $(OPENAPI_TS) openapi.json -o src/types/api.ts
+	npx --yes $(OPENAPI_TS) openapi.json -o packages/api-types/api.ts
 
 lint:
 	$(PY)/ruff check .
 	$(PY)/ruff format --check .
 
 check: lint test gen-types
-	git diff --exit-code src/types/api.ts
+	git diff --exit-code packages/api-types/api.ts
