@@ -278,12 +278,15 @@ one explaining the True Monthly Cost breakdown."""
         tier: str = "full",
         endpoint: str = "unknown",
         user_id: str | None = None,
+        tool_choice: dict | None = None,
     ) -> AsyncIterator[dict]:
         """One model turn of the copilot. Yields {"type": "token", "text"} per delta, then one
         {"type": "message", "content", "tool_calls": [{id, name, arguments}]}. Streaming reports
         usage only on a final chunk (include_usage), so the llm_usage row is written at the end."""
         model = self._model(tier)
         kwargs = {"tools": tools} if tools else {}
+        if tools and tool_choice:
+            kwargs["tool_choice"] = tool_choice  # e.g. force one named tool
         stream = await self._client.chat.completions.create(
             model=model,
             messages=messages,

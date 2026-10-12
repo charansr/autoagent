@@ -6,6 +6,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -15,7 +16,7 @@ from app.repositories.scores_repository import ScoreRecord
 from app.routes.actions import router as actions_router
 from app.routes.chat import router as chat_router
 from app.routes.chat import with_heartbeat
-from app.services.copilot_agent import MAX_TOOL_ROUNDS, run_copilot
+from app.services.copilot_agent import MAX_TOOL_ROUNDS, run_copilot, wants_draft
 from app.services.copilot_tools import ToolContext
 from app.services.listing_actions import plan_draft
 from app.services.llm import LLMService
@@ -42,10 +43,12 @@ class FakeLLM:
     def __init__(self, script):
         self.script = list(script)
         self.tools_offered = []
+        self.tool_choices = []
         self.completions = []
 
     async def chat_stream(self, messages, tools=None, **kw):
         self.tools_offered.append(tools)
+        self.tool_choices.append(kw.get("tool_choice"))
         text, calls = self.script.pop(0)
         for word in text.split():
             yield {"type": "token", "text": word + " "}
@@ -417,3 +420,50 @@ def test_chat_per_user_limit_429_with_reset_at():
     assert c.post("/api/v1/chat/l1", json={"message": "hi"}).status_code == 429  # daily cap
     cop.window = {timedelta(hours=1): (29, oldest), timedelta(days=1): (149, oldest)}
     assert c.post("/api/v1/chat/l1", json={"message": "hi"}).status_code == 200
+
+
+# --- seller-draft gates -----------------------------------------------------
+
+FORCE_DRAFT = {"type": "function", "function": {"name": "seller_drafter"}}
+
+
+@pytest.mark.parametrize(
+    "q",
+    ["Draft a message to the seller.", "write an email to the owner", "can you message the seller?",
+     "Compose an offer for me", "draft something"],
+)  # fmt: skip
+def test_wants_draft_true(q):
+    assert wants_draft(q)
+
+
+@pytest.mark.parametrize("q", ["Is this a good price?", "What are the common problems?"])
+def test_wants_draft_false(q):
+    assert not wants_draft(q)
+
+
+async def test_draft_request_forces_the_tool_and_returns_its_body_verbatim():
+    llm = FakeLLM([("I wrote my own draft instead", [call("seller_drafter", {})])])
+    events = await run(llm, "Draft a message to the seller.")
+    assert llm.tool_choices == [FORCE_DRAFT]  # model was not allowed to skip the tool
+    assert len(llm.tool_choices) == 1  # and was not asked to rewrite the result
+    final = events[-1]
+    assert final["content"] == "drafted text"  # the tool's body, not the model's prose
+    assert final["tool_calls"][0]["name"] == "seller_drafter"
+    assert [e["text"] for e in events if e["type"] == "token"][-1] == "drafted text"
+
+
+async def test_non_draft_question_is_not_forced():
+    llm = FakeLLM([("Fair price.", [])])
+    await run(llm, "Is this a good price?")
+    assert llm.tool_choices == [None]
+
+
+async def test_failed_draft_tool_falls_back_to_the_model_unforced():
+    class Boom(FakeComps):
+        async def get_comps(self, *a, **k):
+            raise RuntimeError("db down")
+
+    llm = FakeLLM([("", [call("seller_drafter", {})]), ("Sorry, I could not draft that.", [])])
+    events = await run(llm, "Draft a message to the seller.", make_ctx(llm, Boom()))
+    assert llm.tool_choices == [FORCE_DRAFT, None]
+    assert events[-1]["content"] == "Sorry, I could not draft that."
