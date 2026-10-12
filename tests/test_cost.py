@@ -6,6 +6,7 @@ from scoring.cost import ANNUAL_LOAN_RATE, monthly_cost
 # Happy path
 # ---------------------------------------------------------------------------
 
+
 def test_returns_all_components():
     # All five components should be positive for a normal input.
     result = monthly_cost(
@@ -24,8 +25,12 @@ def test_returns_all_components():
     assert result.maintenance_monthly > 0
     assert result.depreciation_monthly > 0
     assert result.total == round(
-        result.loan_payment + result.fuel_cost + result.insurance_monthly
-        + result.maintenance_monthly + result.depreciation_monthly, 2
+        result.loan_payment
+        + result.fuel_cost
+        + result.insurance_monthly
+        + result.maintenance_monthly
+        + result.depreciation_monthly,
+        2,
     )
 
 
@@ -41,8 +46,11 @@ def test_total_is_sum_of_components():
         user_age_bracket="35-44",
     )
     component_sum = (
-        result.loan_payment + result.fuel_cost + result.insurance_monthly
-        + result.maintenance_monthly + result.depreciation_monthly
+        result.loan_payment
+        + result.fuel_cost
+        + result.insurance_monthly
+        + result.maintenance_monthly
+        + result.depreciation_monthly
     )
     # Use pytest.approx to tolerate $0.01 floating point rounding differences.
     # Summing individually-rounded values can differ from rounding the total.
@@ -52,6 +60,7 @@ def test_total_is_sum_of_components():
 # ---------------------------------------------------------------------------
 # Loan payment — amortisation formula
 # ---------------------------------------------------------------------------
+
 
 def test_higher_price_means_higher_loan_payment():
     cheap = monthly_cost(15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic")
@@ -81,6 +90,7 @@ def test_loan_payment_reasonable_for_known_example():
 # Fuel cost
 # ---------------------------------------------------------------------------
 
+
 def test_zero_mpg_uses_fallback_not_crash():
     # epa_combined_mpg=0 would cause division by zero without the fallback.
     # The function should use 25 mpg as a neutral default.
@@ -102,16 +112,19 @@ def test_higher_mpg_means_lower_fuel_cost():
 
 
 def test_more_monthly_miles_means_higher_fuel_cost():
-    low_mileage = monthly_cost(15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic",
-                               user_monthly_miles=800)
-    high_mileage = monthly_cost(15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic",
-                                user_monthly_miles=2000)
+    low_mileage = monthly_cost(
+        15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic", user_monthly_miles=800
+    )
+    high_mileage = monthly_cost(
+        15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic", user_monthly_miles=2000
+    )
     assert high_mileage.fuel_cost > low_mileage.fuel_cost
 
 
 # ---------------------------------------------------------------------------
 # Insurance — vehicle class and age bracket lookups
 # ---------------------------------------------------------------------------
+
 
 def test_unknown_vehicle_class_uses_default():
     # If VIN wasn't decoded, vehicle_class is None → falls back to default rate.
@@ -127,10 +140,12 @@ def test_unknown_vehicle_class_uses_default():
 
 
 def test_young_driver_pays_more_insurance():
-    young = monthly_cost(15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic",
-                         user_age_bracket="18-24")
-    older = monthly_cost(15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic",
-                         user_age_bracket="45-54")
+    young = monthly_cost(
+        15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic", user_age_bracket="18-24"
+    )
+    older = monthly_cost(
+        15000, 30.0, 2019, "Sedan/Saloon", "Honda", "Civic", user_age_bracket="45-54"
+    )
     assert young.insurance_monthly > older.insurance_monthly
 
 
@@ -150,6 +165,7 @@ def test_unknown_age_bracket_uses_default():
 # ---------------------------------------------------------------------------
 # Maintenance — YMM lookup
 # ---------------------------------------------------------------------------
+
 
 def test_unknown_ymm_uses_default_maintenance():
     # A rare vehicle not in the maintenance table falls back to the default.
@@ -174,9 +190,11 @@ def test_truck_has_higher_maintenance_than_sedan():
 # Depreciation — age-based rate table
 # ---------------------------------------------------------------------------
 
+
 def test_new_car_depreciates_faster():
     # Year 1 rate = 20%, year 10 rate = 7%.
     from datetime import date
+
     current_year = date.today().year
     new_car = monthly_cost(30000, 30.0, current_year, "Sedan/Saloon", "Honda", "Civic")
     old_car = monthly_cost(30000, 30.0, current_year - 10, "Sedan/Saloon", "Honda", "Civic")
@@ -186,6 +204,7 @@ def test_new_car_depreciates_faster():
 def test_very_old_car_uses_minimum_depreciation_rate():
     # Cars older than 11 years use the 4% floor rate.
     from datetime import date
+
     old_year = date.today().year - 15
     result = monthly_cost(
         listing_price=12000,

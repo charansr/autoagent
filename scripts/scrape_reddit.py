@@ -8,6 +8,7 @@ Run:
 
 Output: data/raw_reddit.jsonl — one JSON object per line.
 """
+
 import json
 import re
 import time
@@ -20,7 +21,7 @@ SUBREDDITS = ["MechanicAdvice", "whatcarshouldibuy"]
 BASE_URL = "https://arctic-shift.photon-reddit.com/api"
 OUT_PATH = Path("data/raw_reddit.jsonl")
 POSTS_PER_BATCH = 100
-MIN_SCORE = 2           # score=0 means net-downvoted (spam/off-topic) — skip those
+MIN_SCORE = 2  # score=0 means net-downvoted (spam/off-topic) — skip those
 MAX_BATCHES_PER_SUB = 20  # 20 × 100 = 2 000 posts scanned per subreddit
 
 # Start 12 months back so posts have had time to accumulate votes.
@@ -29,13 +30,46 @@ _now = datetime.now(tz=UTC)
 START_BEFORE = int((_now.replace(year=_now.year - 1)).timestamp())
 
 # Sorted longest-first so "mercedes-benz" matches before "mercedes"
-COMMON_MAKES = sorted({
-    "acura", "alfa romeo", "audi", "bmw", "buick", "cadillac", "chevrolet",
-    "chrysler", "dodge", "ford", "genesis", "gmc", "honda", "hyundai",
-    "infiniti", "jeep", "kia", "lexus", "lincoln", "mazda", "mercedes-benz",
-    "mercedes", "mitsubishi", "nissan", "pontiac", "ram", "saturn", "scion",
-    "subaru", "tesla", "toyota", "volkswagen", "vw", "volvo",
-}, key=len, reverse=True)
+COMMON_MAKES = sorted(
+    {
+        "acura",
+        "alfa romeo",
+        "audi",
+        "bmw",
+        "buick",
+        "cadillac",
+        "chevrolet",
+        "chrysler",
+        "dodge",
+        "ford",
+        "genesis",
+        "gmc",
+        "honda",
+        "hyundai",
+        "infiniti",
+        "jeep",
+        "kia",
+        "lexus",
+        "lincoln",
+        "mazda",
+        "mercedes-benz",
+        "mercedes",
+        "mitsubishi",
+        "nissan",
+        "pontiac",
+        "ram",
+        "saturn",
+        "scion",
+        "subaru",
+        "tesla",
+        "toyota",
+        "volkswagen",
+        "vw",
+        "volvo",
+    },
+    key=len,
+    reverse=True,
+)
 
 YEAR_RE = re.compile(r"\b(19[5-9]\d|20[0-2]\d)\b")
 MAKE_RE = re.compile(

@@ -13,7 +13,7 @@ class EmbeddingChunk:
     year_min: int | None
     year_max: int | None
     tags: list[str] = field(default_factory=list)
-    similarity: float = 0.0   # cosine similarity 0–1; caller uses this for threshold gating
+    similarity: float = 0.0  # cosine similarity 0–1; caller uses this for threshold gating
 
 
 class EmbeddingRepository:
@@ -86,7 +86,11 @@ class EmbeddingRepository:
                 ORDER  BY embedding <=> $1::vector(1536)
                 LIMIT  $5
                 """,
-                query_vec, make, model, year, limit,
+                query_vec,
+                make,
+                model,
+                year,
+                limit,
             )
 
         chunks = [

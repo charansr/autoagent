@@ -28,6 +28,7 @@ System design note — selective index:
   redistributes to the other sub-scores). This is a deliberate trade-off:
   completeness vs. corpus size and ingestion cost.
 """
+
 import json
 import time
 from pathlib import Path
@@ -38,7 +39,7 @@ import tiktoken
 OUT_PATH = Path("data/chunks_nhtsa.jsonl")
 BASE_URL = "https://api.nhtsa.gov/complaints/complaintsByVehicle"
 
-CHUNK_SIZE    = 300
+CHUNK_SIZE = 300
 CHUNK_OVERLAP = 30
 
 # ---------------------------------------------------------------------------
@@ -47,42 +48,43 @@ CHUNK_OVERLAP = 30
 # F-150 omitted: NHTSA complaints API returns 0 for all F-150 years (known gap).
 # ---------------------------------------------------------------------------
 YMMS: list[tuple[str, str]] = [
-    ("Honda",      "Civic"),
-    ("Honda",      "Accord"),
-    ("Honda",      "CR-V"),
-    ("Toyota",     "Camry"),
-    ("Toyota",     "Corolla"),
-    ("Toyota",     "RAV4"),
-    ("Ford",       "Escape"),
-    ("Ford",       "Explorer"),
-    ("Ford",       "Mustang"),
-    ("Chevrolet",  "Equinox"),
-    ("Chevrolet",  "Malibu"),
-    ("Chevrolet",  "Silverado 1500"),
-    ("Nissan",     "Altima"),
-    ("Nissan",     "Rogue"),
-    ("Nissan",     "Sentra"),
-    ("Hyundai",    "Elantra"),
-    ("Hyundai",    "Sonata"),
-    ("Hyundai",    "Tucson"),
-    ("Kia",        "Optima"),
-    ("Kia",        "Sportage"),
-    ("Kia",        "Forte"),
-    ("Subaru",     "Outback"),
-    ("Subaru",     "Forester"),
-    ("Mazda",      "CX-5"),
-    ("Jeep",       "Grand Cherokee"),
-    ("Jeep",       "Wrangler"),
+    ("Honda", "Civic"),
+    ("Honda", "Accord"),
+    ("Honda", "CR-V"),
+    ("Toyota", "Camry"),
+    ("Toyota", "Corolla"),
+    ("Toyota", "RAV4"),
+    ("Ford", "Escape"),
+    ("Ford", "Explorer"),
+    ("Ford", "Mustang"),
+    ("Chevrolet", "Equinox"),
+    ("Chevrolet", "Malibu"),
+    ("Chevrolet", "Silverado 1500"),
+    ("Nissan", "Altima"),
+    ("Nissan", "Rogue"),
+    ("Nissan", "Sentra"),
+    ("Hyundai", "Elantra"),
+    ("Hyundai", "Sonata"),
+    ("Hyundai", "Tucson"),
+    ("Kia", "Optima"),
+    ("Kia", "Sportage"),
+    ("Kia", "Forte"),
+    ("Subaru", "Outback"),
+    ("Subaru", "Forester"),
+    ("Mazda", "CX-5"),
+    ("Jeep", "Grand Cherokee"),
+    ("Jeep", "Wrangler"),
     ("Volkswagen", "Jetta"),
-    ("BMW",        "3 Series"),
+    ("BMW", "3 Series"),
 ]
 
-YEARS = range(2015, 2024)   # 2015–2023 inclusive
+YEARS = range(2015, 2024)  # 2015–2023 inclusive
 
 
 # ---------------------------------------------------------------------------
 # Chunking helpers (same logic as chunk_reddit.py)
 # ---------------------------------------------------------------------------
+
 
 def _chunk_tokens(tokens: list[int], size: int, overlap: int) -> list[list[int]]:
     chunks = []
@@ -115,6 +117,7 @@ def _build_tags(components: str | None, crash: bool, fire: bool) -> list[str]:
 # Fetch
 # ---------------------------------------------------------------------------
 
+
 def fetch_complaints(make: str, model: str, year: int) -> list[dict]:
     params = {"make": make, "model": model, "modelYear": year}
     try:
@@ -130,13 +133,14 @@ def fetch_complaints(make: str, model: str, year: int) -> list[dict]:
 # Main
 # ---------------------------------------------------------------------------
 
+
 def fetch_and_chunk() -> None:
     enc = tiktoken.get_encoding("cl100k_base")
     OUT_PATH.parent.mkdir(exist_ok=True)
 
     total_complaints = 0
-    total_chunks     = 0
-    skipped_ymmy     = 0
+    total_chunks = 0
+    skipped_ymmy = 0
 
     with OUT_PATH.open("w") as fout:
         for make, model in YMMS:
@@ -180,25 +184,25 @@ def fetch_and_chunk() -> None:
 
                     for i, chunk_tok in enumerate(raw_chunks):
                         record = {
-                            "content":      enc.decode(chunk_tok),
-                            "source":       "nhtsa_complaint",
-                            "make":         make,
-                            "model":        model,
-                            "year_min":     year,
-                            "year_max":     year,
-                            "tags":         tags,
-                            "odi_number":   complaint.get("odiNumber"),
-                            "chunk_index":  i,
+                            "content": enc.decode(chunk_tok),
+                            "source": "nhtsa_complaint",
+                            "make": make,
+                            "model": model,
+                            "year_min": year,
+                            "year_max": year,
+                            "tags": tags,
+                            "odi_number": complaint.get("odiNumber"),
+                            "chunk_index": i,
                             "total_chunks": len(raw_chunks),
                         }
                         fout.write(json.dumps(record) + "\n")
-                        year_chunks     += 1
-                        total_chunks    += 1
+                        year_chunks += 1
+                        total_chunks += 1
 
                 ymm_complaints += len(complaints)
                 total_complaints += len(complaints)
                 print(f"  {year}: {len(complaints)} complaints → {year_chunks} chunks")
-                time.sleep(0.3)   # polite rate limit for a public government API
+                time.sleep(0.3)  # polite rate limit for a public government API
 
             if ymm_complaints == 0:
                 skipped_ymmy += 1

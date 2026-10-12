@@ -1,13 +1,14 @@
 from scoring.deal_score import deal_score
 
 # Reusable comp lists used across tests.
-LOCAL_COMPS    = [10000, 12000, 14000, 15000, 16000, 18000, 20000]
+LOCAL_COMPS = [10000, 12000, 14000, 15000, 16000, 18000, 20000]
 NATIONAL_COMPS = [9000, 11000, 13000, 14000, 15000, 16000, 17000, 19000, 21000]
 
 
 # ---------------------------------------------------------------------------
 # Happy path
 # ---------------------------------------------------------------------------
+
 
 def test_cheap_listing_scores_high():
     # A listing priced below every comp should score near 100.
@@ -58,13 +59,14 @@ def test_at_market_price_scores_midrange():
 # Insufficient data — national comps < 5
 # ---------------------------------------------------------------------------
 
+
 def test_returns_none_when_national_comps_below_5():
     # PRD: if national_comps < 5, do not compute a score at all.
     # A score from 3 data points is worse than no score — false precision.
     result = deal_score(
         listing_price=15000,
         local_comps=[12000, 14000, 16000],
-        national_comps=[13000, 15000],   # only 2 — below threshold
+        national_comps=[13000, 15000],  # only 2 — below threshold
         days_on_market=10,
         listing_mileage=50000,
         ymm_avg_mileage=60000,
@@ -91,12 +93,13 @@ def test_returns_none_when_national_comps_empty():
 # Low confidence — local comps < 5, weight redistributed to national
 # ---------------------------------------------------------------------------
 
+
 def test_low_confidence_flag_when_local_comps_below_5():
     # When local_comps < 5, score is still computed but flagged low_confidence.
     # The UI shows a disclosure: "limited local data".
     result = deal_score(
         listing_price=14000,
-        local_comps=[12000, 15000],     # only 2 local comps
+        local_comps=[12000, 15000],  # only 2 local comps
         national_comps=NATIONAL_COMPS,
         days_on_market=14,
         listing_mileage=60000,
@@ -139,6 +142,7 @@ def test_normal_case_not_flagged_low_confidence():
 # Zero mileage
 # ---------------------------------------------------------------------------
 
+
 def test_zero_mileage_does_not_crash():
     # A brand-new listing with 0 miles should produce a valid score.
     # listing_mileage=0 means mileage_ratio=0, expected_price=0 —
@@ -175,14 +179,15 @@ def test_zero_ymm_avg_mileage_uses_neutral_mileage_sub():
 # Extreme prices
 # ---------------------------------------------------------------------------
 
+
 def test_score_clamped_to_100_max():
     # Even the best possible inputs should never exceed 100.
     result = deal_score(
-        listing_price=1,           # essentially free
+        listing_price=1,  # essentially free
         local_comps=LOCAL_COMPS,
         national_comps=NATIONAL_COMPS,
-        days_on_market=999,        # listed forever
-        listing_mileage=1,         # basically new
+        days_on_market=999,  # listed forever
+        listing_mileage=1,  # basically new
         ymm_avg_mileage=100000,
         ymm_avg_price=20000,
     )
@@ -192,7 +197,7 @@ def test_score_clamped_to_100_max():
 def test_score_clamped_to_0_min():
     # Worst possible inputs should never go below 0.
     result = deal_score(
-        listing_price=999999,      # absurdly overpriced
+        listing_price=999999,  # absurdly overpriced
         local_comps=LOCAL_COMPS,
         national_comps=NATIONAL_COMPS,
         days_on_market=0,
@@ -206,6 +211,7 @@ def test_score_clamped_to_0_min():
 # ---------------------------------------------------------------------------
 # Days on market edge cases
 # ---------------------------------------------------------------------------
+
 
 def test_zero_days_on_market_dom_sub_near_20():
     # Sigmoid at x=0: 100 * (1/(1+e^(0.1*14))) ≈ 20.
