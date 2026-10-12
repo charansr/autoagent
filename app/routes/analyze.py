@@ -13,6 +13,7 @@ from app.dependencies import (
     get_llm_service,
     get_market_comps_repo,
     get_nhtsa_client,
+    get_reliability_repo,
     get_scores_repo,
     require_llm_budget,
 )
@@ -20,6 +21,7 @@ from app.limiter import ANALYZE_LIMIT, limiter
 from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.reliability_repository import ReliabilityRepository
 from app.repositories.scores_repository import ScoresRepository
 from app.services.llm import LLMService
 from scoring.cost import monthly_cost
@@ -92,6 +94,7 @@ async def analyze_listing(
     nhtsa: NHTSAClient = Depends(get_nhtsa_client),
     llm: LLMService = Depends(get_llm_service),
     embedding_repo: EmbeddingRepository = Depends(get_embedding_repo),
+    reliability_repo: ReliabilityRepository = Depends(get_reliability_repo),
 ):
     # --- Cache check ---
     # If this URL was already analyzed, look up the stored scores and return
@@ -134,19 +137,24 @@ async def analyze_listing(
     # If the top chunk's similarity is below the similarity threshold, search() returns [] — meaning
     # the corpus has no reliable data for this YMM. In that case rag_reliability_score
     # stays None and risk_score() redistributes its 25% weight to the other sub-scores.
-    rag_chunks = await embedding_repo.search(
-        make=listing.make,
-        model=listing.model,
-        year=listing.year,
-        query_embedding=query_embedding,
-    )
-    rag_reliability_score: float | None = None
-    if rag_chunks:
-        signals = await llm.extract_reliability_signals(
-            rag_chunks, listing.make, listing.model, listing.year, endpoint=EP, user_id=user_id
+    # Signals depend on the corpus, not the listing, so they're cached per make/model/year.
+    signals = await reliability_repo.get(listing.make, listing.model, listing.year)
+    if signals is None:
+        rag_chunks = await embedding_repo.search(
+            make=listing.make,
+            model=listing.model,
+            year=listing.year,
+            query_embedding=query_embedding,
         )
-        if signals is not None:
-            rag_reliability_score = reliability_subscore(signals, len(complaints))
+        if rag_chunks:
+            signals = await llm.extract_reliability_signals(
+                rag_chunks, listing.make, listing.model, listing.year, endpoint=EP, user_id=user_id
+            )
+            if signals is not None:
+                await reliability_repo.put(listing.make, listing.model, listing.year, signals)
+    rag_reliability_score = (
+        reliability_subscore(signals, len(complaints)) if signals is not None else None
+    )
 
     # --- VIN decode (sequential — depends on features.vin) ---
     vehicle_specs = None

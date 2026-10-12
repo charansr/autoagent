@@ -9,6 +9,7 @@ from app.clients.nhtsa import NHTSAClient
 from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.reliability_repository import ReliabilityRepository
 from app.repositories.scores_repository import ScoresRepository
 from app.repositories.usage_repository import UsageRepository
 from app.repositories.user_repository import UserRepository
@@ -39,6 +40,10 @@ def get_market_comps_repo(request: Request) -> MarketCompsRepository:
 
 def get_scores_repo(request: Request) -> ScoresRepository:
     return ScoresRepository(request.app.state.pool)
+
+
+def get_reliability_repo(request: Request) -> ReliabilityRepository:
+    return ReliabilityRepository(request.app.state.pool)
 
 
 def get_embedding_repo(request: Request) -> EmbeddingRepository:
