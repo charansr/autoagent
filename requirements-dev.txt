@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest==9.0.3
+pytest-asyncio==1.4.0
+pytest-benchmark==5.2.3
+ragas==0.4.3
+ruff==0.17.0
