@@ -35,7 +35,9 @@ def get_scores_repo(request: Request) -> ScoresRepository:
 
 
 def get_embedding_repo(request: Request) -> EmbeddingRepository:
-    return EmbeddingRepository(request.app.state.pool)
+    return EmbeddingRepository(
+        request.app.state.pool, request.app.state.settings.SIMILARITY_THRESHOLD
+    )
 
 
 def get_current_user_id(
