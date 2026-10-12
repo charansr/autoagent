@@ -6,8 +6,11 @@ from app.main import app
 def preflight(origin: str):
     return TestClient(app).options(
         "/api/v1/quota",
-        headers={"Origin": origin, "Access-Control-Request-Method": "GET",
-                 "Access-Control-Request-Headers": "authorization"},
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
     )
 
 
