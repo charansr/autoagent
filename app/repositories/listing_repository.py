@@ -80,3 +80,8 @@ class ListingRepository:
                 description,
             )
         return ListingRecord(**dict(row))
+
+    async def get_by_id(self, listing_id: str) -> ListingRecord | None:
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM listings WHERE id = $1", listing_id)
+        return ListingRecord(**dict(row)) if row else None
