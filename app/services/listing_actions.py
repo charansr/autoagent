@@ -42,8 +42,8 @@ async def draft_seller_message(llm, listing, scores, comp_prices, *, goal="", us
         facts.append(f"The buyer also wants: {goal}")
     body = await llm.complete(
         "You write short, polite, first-person messages from a used-car buyer to a seller. "
-        "Under 120 words. Use only the facts given; never invent numbers. No placeholders "
-        "except a final '[Your name]'.",
+        "Under 120 words. Use only the facts given; never invent numbers. Do not mention tools or sources. "
+        "No placeholders except a final '[Your name]'.",
         "\n".join(facts),
         tier="mini",
         endpoint="/api/v1/seller-draft",
