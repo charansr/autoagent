@@ -2,6 +2,14 @@
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
+## Phase 2 — Finish and harden RAG (in progress; branch `phase-2-rag-hardening`)
+
+- **Deterministic reliability (item 1, done).** `scoring/reliability.py`: `ReliabilitySignals` (0–3 severity per component, safety_critical, systemic, confidence) and pure `reliability_subscore(signals, complaint_count)` → 0–100 or `None` (confidence < 0.5 → sub-score excluded, weight redistributed). `LLMService.score_reliability` is replaced by `extract_reliability_signals`; the LLM no longer picks the number (rule 1). Penalty constants are a first draft (component weights 8/5/2.5 per severity point, ×1.25 systemic, −15 safety-critical, penalty scaled 0.6–1.0 by complaint count up to 10) and **need Charan's approval**. Files: `scoring/reliability.py`, `app/services/llm.py`, `app/routes/analyze.py`, `tests/test_reliability.py`.
+- **Signals cache (done).** Migration `0003_reliability_signals` (applied) + `ReliabilityRepository`, 30-day TTL, keyed by lowercased make/model/year. `/analyze` skips the vector search and the LLM call on a hit. Integration test `tests/test_reliability_repo.py`.
+- **Retriever (done).** `app/services/retriever.py` `ListingRetriever(BaseRetriever)`, pinned to one vehicle, embeds through the gateway. `langchain-core==1.4.1` pinned. Unit test with fakes.
+- **EXPLAIN finding.** The HNSW index is *not* used: the planner picks `ix_embeddings_make_model` (btree) and sorts ~50–400 filtered rows exactly (0.5 ms warm). That is the right plan: HNSW with a post-filter could drop the right-YMM rows (lower recall), whereas the selective metadata pre-filter gives exact top-k. HNSW only matters if a (make, model) ever holds tens of thousands of rows. Not changing anything.
+- **Corpus coverage finding (mid-phase gate, awaiting Charan).** Raw NHTSA chunks span only 28 make/models and 243 (make, model, year) groups, and every group is already embedded up to the cap of 50. So coverage gaps are not "unembedded chunks", they are (a) depth beyond the cap and (b) makes/models outside these 28 that no file covers. Current DB is 231 MB of the 500 MB free tier (about 17 KB/row incl. HNSW), so about 15k more rows fit.
+
 ## Phase 1 — LLM gateway and cost guardrails (built and merged into the phase branch; Checkpoint 1 approved 2026-10-11, phase not yet merged to `main`)
 
 Branch `phase-1-llm-gateway`; everything landed through PR #12 (feature branch deleted). Phase 1 plan items 1–4 are all done.
