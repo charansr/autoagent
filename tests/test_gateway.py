@@ -1,0 +1,182 @@
+"""Phase 1: usage logging, the $5/day breaker, and the /listings + /quota endpoints.
+Everything is faked: no DB, no OpenAI."""
+
+import logging
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+import app.dependencies as deps
+from app.config import Settings
+from app.limiter import limiter
+from app.repositories.listing_repository import ListingRecord
+from app.repositories.scores_repository import ScoreRecord
+from app.routes.listings import router as listings_router
+from app.routes.quota import router as quota_router
+from app.services.llm import LLMService
+
+
+def make_settings(**kw) -> Settings:
+    base = {"DATABASE_URL": "postgresql://u:p@h/db", "OPENAI_API_KEY": "sk-test"}
+    return Settings(_env_file=None, SUPABASE_URL="https://abc.supabase.co", **{**base, **kw})
+
+
+class FakeUsage:
+    """Stands in for UsageRepository: rows are (created_at, cost)."""
+
+    def __init__(self, rows=()):
+        self.rows = list(rows)
+        self.logged: list[dict] = []
+
+    async def log(self, **row):
+        self.logged.append(row)
+
+    async def spend_since(self, start):
+        return sum(c for t, c in self.rows if t >= start)
+
+
+# --- cost -------------------------------------------------------------------
+
+
+def test_cost_usd_uses_per_model_price_table():
+    # gpt-5-nano: $0.05 in / $0.40 out per 1M tokens
+    assert make_settings().cost_usd("gpt-5-nano", 1_000_000, 1_000_000) == pytest.approx(0.45)
+
+
+def test_unknown_model_is_priced_pessimistically_not_free():
+    # A free fallback would silently disable the breaker for a newly configured model.
+    assert make_settings().cost_usd("brand-new-model", 1_000_000, 0) > 1.0
+
+
+# --- gateway logging --------------------------------------------------------
+
+
+class FakeEmbeddings:
+    async def create(self, model, input):
+        return SimpleNamespace(
+            data=[SimpleNamespace(embedding=[0.1]) for _ in input],
+            usage=SimpleNamespace(prompt_tokens=2_000_000, completion_tokens=0),
+        )
+
+
+async def test_embed_logs_usage_row_with_cost():
+    usage = FakeUsage()
+    svc = LLMService(make_settings(), usage)
+    svc._client = SimpleNamespace(embeddings=FakeEmbeddings())
+
+    assert await svc.embed("hi", endpoint="/x") == [0.1]
+
+    (row,) = usage.logged
+    assert row["endpoint"] == "/x"
+    assert row["model"] == "text-embedding-3-small"
+    assert row["prompt_tokens"] == 2_000_000
+    assert row["cost_usd"] == pytest.approx(0.04)  # $0.02 / 1M
+
+
+async def test_usage_logging_failure_does_not_fail_the_request():
+    class Broken(FakeUsage):
+        async def log(self, **row):
+            raise RuntimeError("db down")
+
+    svc = LLMService(make_settings(), Broken())
+    svc._client = SimpleNamespace(embeddings=FakeEmbeddings())
+    assert await svc.embed("hi") == [0.1]
+
+
+# --- circuit breaker --------------------------------------------------------
+
+
+def request_with(usage, budget=5.0):
+    state = SimpleNamespace(usage=usage, settings=make_settings(DAILY_LLM_BUDGET_USD=budget))
+    return SimpleNamespace(app=SimpleNamespace(state=state))
+
+
+def freeze(monkeypatch, now):
+    monkeypatch.setattr(deps, "_utcnow", lambda: now)
+
+
+NOON = datetime(2026, 3, 1, 12, tzinfo=UTC)
+
+
+async def test_breaker_trips_at_budget_with_reset_at(monkeypatch):
+    freeze(monkeypatch, NOON)
+    usage = FakeUsage([(datetime(2026, 3, 1, 1, tzinfo=UTC), 5.0)])
+    with pytest.raises(HTTPException) as e:
+        await deps.require_llm_budget(request_with(usage))
+    assert e.value.status_code == 503
+    assert e.value.detail["reset_at"] == "2026-03-02T00:00:00+00:00"
+
+
+async def test_breaker_passes_under_budget_and_warns_at_80_percent(monkeypatch, caplog):
+    freeze(monkeypatch, NOON)
+    usage = FakeUsage([(datetime(2026, 3, 1, 1, tzinfo=UTC), 4.0)])
+    with caplog.at_level(logging.WARNING):
+        await deps.require_llm_budget(request_with(usage))
+    assert "80%" in caplog.text
+
+
+async def test_breaker_resets_next_utc_day(monkeypatch):
+    usage = FakeUsage([(datetime(2026, 3, 1, 23, tzinfo=UTC), 9.0)])
+    freeze(monkeypatch, datetime(2026, 3, 1, 23, 59, tzinfo=UTC))
+    with pytest.raises(HTTPException):
+        await deps.require_llm_budget(request_with(usage))
+    freeze(monkeypatch, datetime(2026, 3, 2, 0, 1, tzinfo=UTC))
+    await deps.require_llm_budget(request_with(usage))  # yesterday's spend no longer counts
+
+
+# --- endpoints --------------------------------------------------------------
+
+LISTING = ListingRecord(
+    id="l1", url_hash="h", platform="craigslist", title="2018 Civic", price=15000.0,
+    year=2018, make="Honda", model="Civic", mileage=40000, description="d",
+    seller_info=None, status="active", scraped_at=None,
+)  # fmt: skip
+SCORES = ScoreRecord(
+    id="s1", listing_id="l1", deal_score=70.0, risk_score=30.0, monthly_cost=600.0,
+    score_components_json={"deal": {}}, explain_json={"narrative": "n"},
+)  # fmt: skip
+
+
+class FakeListings:
+    async def get_by_id(self, listing_id):
+        return LISTING if listing_id == "l1" else None
+
+
+class FakeScores:
+    async def get_by_listing_id(self, listing_id):
+        return SCORES
+
+
+def client(usage):
+    app = FastAPI()
+    app.state.limiter = limiter
+    app.state.usage = usage
+    app.state.settings = make_settings(DAILY_LLM_BUDGET_USD=10.0)
+    app.include_router(listings_router)
+    app.include_router(quota_router)
+    app.dependency_overrides[deps.get_listing_repo] = FakeListings
+    app.dependency_overrides[deps.get_scores_repo] = FakeScores
+    return TestClient(app)
+
+
+def test_get_listing_returns_listing_with_scorecard():
+    body = client(FakeUsage()).get("/api/v1/listings/l1").json()
+    assert body["title"] == "2018 Civic"
+    assert body["scores"] == {"deal_score": 70.0, "risk_score": 30.0, "monthly_cost": 600.0}
+    assert body["explanation"] == {"narrative": "n"}
+
+
+def test_get_listing_404():
+    assert client(FakeUsage()).get("/api/v1/listings/nope").status_code == 404
+
+
+def test_quota_reports_spend_vs_budget_and_ip_limit():
+    usage = FakeUsage([(datetime.now(UTC), 2.5)])
+    body = client(usage).get("/api/v1/quota").json()
+    assert body["spend_today_usd"] == pytest.approx(2.5)
+    assert body["daily_budget_usd"] == 10.0
+    assert body["analyze_limit"] == 10
+    assert body["analyze_remaining"] == 10  # nothing analyzed from this IP yet
