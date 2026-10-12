@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.config import Settings
 from app.repositories.usage_repository import UsageRepository
+from scoring.reliability import ReliabilitySignals
 
 logger = logging.getLogger(__name__)
 
@@ -105,32 +106,6 @@ class ExtractionResult(BaseModel):
     model: str | None = Field(
         default=None,
         description="Model name, e.g. 'Civic', 'Camry'. Exclude trim level.",
-    )
-
-
-# ---------------------------------------------------------------------------
-# ReliabilityAssessment — structured output for the RAG reliability scorer.
-#
-# The LLM reads the top-5 complaint/review chunks retrieved from pgvector
-# and returns a single 0-100 score. Using structured output (not free text)
-# means we always get a number we can feed directly into risk_score() without
-# extra parsing or validation logic.
-#
-# 100 = excellent: no significant issues found in the corpus
-#   0 = severe: systemic, safety-critical complaints
-# ---------------------------------------------------------------------------
-
-
-class ReliabilityAssessment(BaseModel):
-    reliability_score: float = Field(
-        ge=0.0,
-        le=100.0,
-        description=(
-            "Overall reliability score from 0 to 100 based on the complaint/review "
-            "excerpts. 100 = excellent reliability, isolated minor issues only. "
-            "0 = severe systemic problems, safety-critical failures. "
-            "Weight safety issues (brakes, steering, fire) more heavily than cosmetic ones."
-        ),
     )
 
 
@@ -290,7 +265,7 @@ one explaining the True Monthly Cost breakdown."""
     ) -> list[float]:
         return (await self.embed_batch([text], endpoint, user_id))[0]
 
-    async def score_reliability(
+    async def extract_reliability_signals(
         self,
         chunks: list,  # list[EmbeddingChunk] — typed as list to avoid circular import
         make: str,
@@ -298,41 +273,30 @@ one explaining the True Monthly Cost breakdown."""
         year: int,
         endpoint: str = "unknown",
         user_id: str | None = None,
-    ) -> float:
-        # Build a numbered excerpt block so the LLM can reference specific chunks.
-        # Including source and similarity helps the model weight NHTSA complaints
-        # (authoritative) vs Reddit posts (anecdotal) differently.
+    ) -> ReliabilitySignals | None:
+        # The LLM only rates structured signals; scoring.reliability maps them to
+        # a number (rule 1). Source/similarity let it weigh NHTSA vs Reddit.
         excerpts = "\n\n".join(
             f"[{i + 1}] (source: {c.source}, similarity: {c.similarity:.2f})\n{c.content}"
             for i, c in enumerate(chunks)
         )
-
         system_prompt = (
-            "You are a vehicle reliability analyst. "
-            "Given complaint and review excerpts for a specific vehicle, "
-            "rate overall reliability from 0 to 100. "
-            "100 = excellent, no significant issues. "
-            "0 = severe systemic failures. "
-            "Weight safety-critical issues (brakes, steering, fire, engine stall) "
-            "more heavily than cosmetic or convenience complaints."
+            "You are a vehicle reliability analyst. Given complaint and review excerpts "
+            "for a specific vehicle, rate the severity of problems per component on the "
+            "0-3 scale, flag safety-critical and systemic issues, and report your "
+            "confidence. Rate only what the excerpts support; do not output an overall score."
         )
-
         user_prompt = (
-            f"Rate the reliability of a {year} {make} {model} "
-            f"based on these {len(chunks)} excerpts:\n\n{excerpts}"
+            f"Assess the {year} {make} {model} from these {len(chunks)} excerpts:\n\n{excerpts}"
         )
-
         response = await self._client.beta.chat.completions.parse(
             model=self._settings.LLM_MODEL_MINI,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            response_format=ReliabilityAssessment,
+            response_format=ReliabilitySignals,
         )
-
         await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
-        parsed = response.choices[0].message.parsed
-        # Fallback to neutral 50 rather than crashing — a failed reliability
-        # assessment is better treated as "no signal" than as an error.
-        return parsed.reliability_score if parsed is not None else 50.0
+        # None → sub-score excluded and its weight redistributed.
+        return response.choices[0].message.parsed
