@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { client, toFailure, type Failure } from "./client";
-import { Button, ErrorState } from "./ui";
+import { ErrorState } from "./ui";
 
 export function ExplainPanel({ listingId, initial }: { listingId: string; initial: string | null }) {
   const [text, setText] = useState(initial);
@@ -17,10 +17,16 @@ export function ExplainPanel({ listingId, initial }: { listingId: string; initia
   }
 
   return (
-    <details className="rounded-lg border border-slate-200 p-3 text-sm" open={!!initial}>
+    // Opening the panel is the user's request for an explanation, so it loads then (one LLM call,
+    // cached server-side afterwards) instead of hiding a second "Explain" button inside it.
+    <details
+      className="rounded-lg border border-slate-200 p-3 text-sm"
+      open={!!initial}
+      onToggle={(e) => e.currentTarget.open && !text && !busy && void load()}
+    >
       <summary className="cursor-pointer font-medium">Why these scores?</summary>
       <div className="mt-2 space-y-2">
-        {text ? text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>) : <Button onClick={load} disabled={busy}>{busy ? "Explaining…" : "Explain my scores"}</Button>}
+        {text ? text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>) : busy && <p className="text-slate-500">Explaining…</p>}
         {failure && <ErrorState failure={failure} onRetry={load} />}
       </div>
     </details>

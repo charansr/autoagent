@@ -1,5 +1,6 @@
 import type { components } from "@api-types";
 import { useCallback, useEffect, useState } from "react";
+import { send, type AuthState } from "../messaging";
 import { type ScrapeResult } from "../scrapers";
 import { client, toFailure, type Failure } from "./client";
 
@@ -20,7 +21,16 @@ export function useAnalysis(scrape: ScrapeResult) {
   const load = useCallback(async () => {
     if (!scrape.ok) return;
     // Profile is best-effort: a user who hasn't onboarded gets backend defaults.
-    const me = await client.me();
+    let me = await client.me();
+    if (!me.ok && me.status === 404) {
+      // First use: the copilot/save tables have a foreign key to users, so create the (bare)
+      // profile row now. The web app's onboarding can fill zip/mileage in later.
+      const { email } = await send<AuthState>({ type: "auth_state" });
+      if (email) {
+        await client.onboard(email);
+        me = await client.me();
+      }
+    }
     const profile = me.ok
       ? { user_monthly_miles: me.data.monthly_mileage_est ?? undefined, user_age_bracket: me.data.age_bracket }
       : {};

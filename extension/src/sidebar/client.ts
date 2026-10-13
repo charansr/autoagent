@@ -6,6 +6,7 @@ type S = components["schemas"];
 
 // Thin typed wrappers over the service worker's api() proxy. No logic here.
 export const client = {
+  onboard: (email: string) => api<unknown>("POST", "/api/v1/auth/onboard", { email }),
   me: () => api<S["UserPayload"]>("GET", "/api/v1/auth/me"),
   analyze: (l: ScrapedListing & Partial<Pick<S["ListingPayload"], "user_monthly_miles" | "user_age_bracket">>) =>
     api<S["AnalyzeResponse"]>("POST", "/api/v1/analyze", l),
