@@ -24,6 +24,7 @@ const fullListing = (over = {}) => ({
 type Handler = (m: WorkerRequest) => unknown;
 function mockWorker(routes: Record<string, Handler>) {
   const sendMessage = vi.fn(async (m: WorkerRequest) => {
+    if (m.type === "auth_state") return { signedIn: true, email: "a@b.c" };
     if (m.type !== "api") return undefined;
     const h = routes[`${m.method} ${m.path}`];
     if (!h) return { ok: false, status: 404, error: `unmocked ${m.method} ${m.path}` };
@@ -69,10 +70,22 @@ describe("sidebar", () => {
     expect(screen.getByText(/low confidence/)).toBeInTheDocument();
   });
 
+  it("creates the profile row on first use (/auth/me 404), then re-reads it", async () => {
+    let onboarded = false;
+    const send = mockWorker({
+      ...happy(),
+      "GET /api/v1/auth/me": () => (onboarded ? ok({ email: "a@b.c", monthly_mileage_est: null, age_bracket: null }) : { ok: false, status: 404, error: "User not found" }),
+      "POST /api/v1/auth/onboard": () => ((onboarded = true), ok({ created: true })),
+    });
+    render(<App scrape={scrape} />);
+    expect(await screen.findByText("82")).toBeInTheDocument();
+    expect(send).toHaveBeenCalledWith({ type: "api", method: "POST", path: "/api/v1/auth/onboard", body: { email: "a@b.c" } });
+  });
+
   it("shows 'unable to read' for an unreadable page without calling the API", () => {
     const send = mockWorker({});
     render(<App scrape={{ ok: false, reason: "price not found" }} />);
-    expect(screen.getByText("Unable to read this listing.")).toBeInTheDocument();
+    expect(screen.getByText("Unable to read this listing (price not found).")).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -132,6 +145,12 @@ describe("copilot reducer", () => {
     );
     expect(s.messages[1]).toEqual({ role: "assistant", text: "It is fairly priced.", turnId: "T1" });
     expect(s).toMatchObject({ streaming: false, thinking: false, tool: null });
+  });
+
+  it("an error event drops the empty answer bubble but keeps the question", () => {
+    const s = run({ event: "error", data: { message: "The copilot hit an error." } });
+    expect(s.messages).toEqual([{ role: "user", text: "q" }]);
+    expect(s.failure?.message).toBe("The copilot hit an error.");
   });
 
   it("shows the running tool, and removes the unanswered bubbles on a 429", () => {

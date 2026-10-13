@@ -7,9 +7,10 @@ import path from "node:path";
 export const STUB = "http://localhost:8765";
 
 /** Persistent context with the built extension loaded. Needs full Chromium (new headless mode). */
-export async function launch(dist: string): Promise<{ context: BrowserContext; extId: string }> {
+export async function launch(dist: string, headless = true): Promise<{ context: BrowserContext; extId: string }> {
   const context = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), "aa-e2e-")), {
     channel: "chromium",
+    headless,
     args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
   });
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
