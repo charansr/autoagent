@@ -203,8 +203,8 @@ class LLMService:
             "internal names such as 'sub-score', field names or IDs. Use only the facts given; "
             "do not invent numbers. A higher Deal Score means a cheaper price; a higher Risk Score "
             "means LOWER risk, so never call a high Risk Score risky. If something was not "
-            "measured or is not available, say so plainly and say what would help (for example a "
-            "VIN in the listing, or more comparable listings), and never describe missing data as "
+            "measured or is not available, say so plainly and say so "
+            "plainly (a VIN only helps recall and spec checks, never the price judgement), and never describe missing data as "
             "zero or as a bad result."
         )
         user_prompt = "Explain these results for the listing:\n\n" + describe_scores(

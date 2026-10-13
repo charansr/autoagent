@@ -13,7 +13,9 @@ pytestmark = pytest.mark.integration
 
 
 async def test_listing_becomes_a_comp_once():
-    pool = await asyncpg.create_pool(get_settings().DATABASE_URL)
+    pool = await asyncpg.create_pool(
+        get_settings().DATABASE_URL, min_size=1, max_size=2
+    )  # session pooler has few slots
     make, model = "ZzTestMake", "ZzTestModel"
     try:
         rec = await ListingRepository(pool).create(
