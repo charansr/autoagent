@@ -72,7 +72,13 @@ try {
         log(`  break ${Math.round(b / 1000)}s`);
         await sleep(b);
       }
-      await visit(page, url);
+      try {
+        await visit(page, url);
+      } catch (e) {
+        if (e instanceof Blocked) throw e;
+        log(`  - navigation failed (${String(e).slice(0, 60)}), moving on`); // a timeout is not a block
+        continue;
+      }
       visited++;
       await skim(page);
       const r = scrapeListing(new JSDOM(await page.content()).window.document as unknown as Document, new URL(url));
