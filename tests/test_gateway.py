@@ -19,6 +19,7 @@ from app.repositories.scores_repository import ScoreRecord
 from app.routes.listings import router as listings_router
 from app.routes.quota import router as quota_router
 from app.services.llm import LLMService
+from app.services.score_text import EXPLAIN_VERSION
 
 
 def make_settings(**kw) -> Settings:
@@ -139,7 +140,7 @@ LISTING = ListingRecord(
 )  # fmt: skip
 SCORES = ScoreRecord(
     id="s1", listing_id="l1", deal_score=70.0, risk_score=30.0, monthly_cost=600.0,
-    score_components_json={"deal": {}}, explain_json={"narrative": "n"},
+    score_components_json={"deal": {}}, explain_json={"narrative": "n", "v": EXPLAIN_VERSION},
 )  # fmt: skip
 
 
@@ -170,7 +171,7 @@ def test_get_listing_returns_listing_with_scorecard():
     body = client(FakeUsage()).get("/api/v1/listings/l1").json()
     assert body["title"] == "2018 Civic"
     assert body["scores"] == {"deal_score": 70.0, "risk_score": 30.0, "monthly_cost": 600.0}
-    assert body["explanation"] == {"narrative": "n"}
+    assert body["explanation"] == {"narrative": "n", "v": EXPLAIN_VERSION}
 
 
 def test_get_listing_404():
@@ -214,6 +215,16 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
 
     r = c.post("/api/v1/analyze", json=payload)
     assert r.status_code == 200 and r.json()["cached"] is True
+
+
+def test_stale_explanation_is_hidden_so_the_sidebar_regenerates_it():
+    class StaleScores:
+        async def get_by_listing_id(self, listing_id):
+            return ScoreRecord(**{**SCORES.__dict__, "explain_json": {"narrative": "old prompt"}})
+
+    c = client(FakeUsage())
+    c.app.dependency_overrides[deps.get_scores_repo] = StaleScores
+    assert c.get("/api/v1/listings/l1").json()["explanation"] is None
 
 
 def test_judge_model_is_priced():
@@ -264,3 +275,23 @@ async def test_explanation_sends_no_params_that_gpt5_models_reject():
     svc._client = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
     await svc.generate_explanation({})
     assert not {"max_tokens", "temperature"} & seen.keys()
+
+
+async def test_explanation_prompt_is_plain_english_and_versioned():
+    seen = {}
+
+    class Completions:
+        async def create(self, **kw):
+            seen.update(kw)
+            msg = SimpleNamespace(content="Plain text.")
+            usage = SimpleNamespace(prompt_tokens=1, completion_tokens=1)
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=usage)
+
+    svc = LLMService(make_settings(), FakeUsage())
+    svc._client = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
+    out = await svc.generate_explanation(
+        {"deal": {"score": None}, "inputs": {"comp_count": 0}, "risk": {"score": 67}}
+    )
+    prompt = " ".join(m["content"] for m in seen["messages"])
+    assert "Deal Score: not available" in prompt and "_sub" not in prompt
+    assert out == {"narrative": "Plain text.", "v": EXPLAIN_VERSION}

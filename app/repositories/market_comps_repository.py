@@ -43,3 +43,23 @@ class MarketCompsRepository:
                 limit,
             )
         return [MarketComp(**dict(row)) for row in rows]
+
+    async def add_from_listing(
+        self, listing_id: str, make: str, model: str, year: int, price: float, mileage: int
+    ) -> None:
+        """A scored listing becomes a comp for future listings (PRD 7.1). Call AFTER scoring so a
+        listing is never compared with itself; the unique index makes repeats a no-op."""
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                """
+                INSERT INTO market_comps (make, model, year, mileage_bucket, price, source_listing_id)
+                VALUES ($1, $2, $3, $4, $5, $6::uuid)
+                ON CONFLICT DO NOTHING
+                """,
+                make,
+                model,
+                year,
+                round(mileage / 10_000) * 10_000,  # same 10k buckets as the seed data
+                price,
+                listing_id,
+            )
