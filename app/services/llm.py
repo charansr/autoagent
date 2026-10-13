@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.config import Settings
 from app.repositories.usage_repository import UsageRepository
+from app.services.score_text import EXPLAIN_VERSION, describe_scores
 from scoring.reliability import ReliabilitySignals
 
 logger = logging.getLogger(__name__)
@@ -194,48 +195,21 @@ class LLMService:
         # So we use a regular chat completion (not .parse()) and return
         # the text directly. The response is stored as JSON with one key
         # per score so the UI can display each section independently.
-        deal = score_components.get("deal", {})
-        risk = score_components.get("risk", {})
-        cost = score_components.get("cost", {})
-        inputs = score_components.get("inputs", {})
-
         system_prompt = (
-            "You are AutoAgent, an AI car-buying assistant. "
-            "Explain a used car's scores to a first-time buyer in plain English. "
-            "Be specific — reference the actual numbers. Be concise — 2-3 sentences per section. "
-            "Do not use bullet points. Do not use headers. Write in a friendly, direct tone."
+            "You are AutoAgent, a friendly car-buying assistant explaining a used car's scores "
+            "to a first-time buyer. Write plain conversational English in three short paragraphs "
+            "(Deal Score, Risk Score, monthly cost), two or three sentences each. "
+            "Rules: no markdown, no bullet points, no headers, no asterisks. Never mention "
+            "internal names such as 'sub-score', field names or IDs. Use only the facts given; "
+            "do not invent numbers. A higher Deal Score means a cheaper price; a higher Risk Score "
+            "means LOWER risk, so never call a high Risk Score risky. If something was not "
+            "measured or is not available, say so plainly and say so "
+            "plainly (a VIN only helps recall and spec checks, never the price judgement), and never describe missing data as "
+            "zero or as a bad result."
         )
-
-        user_prompt = f"""Explain the following scores for a used car listing:
-
-Deal Score: {deal.get("score")} / 100
-- Local price percentile sub-score: {round(deal.get("local_sub", 0))}
-- National price percentile sub-score: {round(deal.get("national_sub", 0))}
-- Days on market sub-score: {round(deal.get("dom_sub", 0))}
-- Mileage-adjusted price sub-score: {round(deal.get("mileage_sub", 0))}
-- Low confidence (few comps): {deal.get("low_confidence")}
-
-Risk Score: {risk.get("score")} / 100
-- Recall sub-score: {risk.get("recall_sub")}
-- Complaint sub-score: {risk.get("complaint_sub")}
-- Owner count sub-score: {risk.get("owner_sub")}
-- Accident signal sub-score: {risk.get("accident_sub")}
-- Excluded sub-scores: {risk.get("excluded")}
-
-True Monthly Cost: ${cost.get("total")}
-- Loan payment: ${cost.get("loan_payment")}
-- Fuel: ${cost.get("fuel_cost")}
-- Insurance estimate: ${cost.get("insurance_monthly")}
-- Maintenance estimate: ${cost.get("maintenance_monthly")}
-- Depreciation: ${cost.get("depreciation_monthly")}
-
-Data context: {inputs.get("comp_count")} comparable listings found, \
-{inputs.get("open_recall_count")} open recalls, \
-{inputs.get("complaint_count")} NHTSA complaints, \
-VIN decoded: {inputs.get("vin_decoded")}.
-
-Write three short paragraphs: one explaining the Deal Score, one explaining the Risk Score, \
-one explaining the True Monthly Cost breakdown."""
+        user_prompt = "Explain these results for the listing:\n\n" + describe_scores(
+            score_components
+        )
 
         response = await self._client.chat.completions.create(
             model=self._settings.LLM_MODEL_MINI,
@@ -249,7 +223,7 @@ one explaining the True Monthly Cost breakdown."""
 
         await self._log_usage(response, self._settings.LLM_MODEL_MINI, endpoint, user_id)
         narrative = response.choices[0].message.content or ""
-        return {"narrative": narrative}
+        return {"narrative": narrative, "v": EXPLAIN_VERSION}
 
     def _model(self, tier: str) -> str:
         return self._settings.LLM_MODEL_FULL if tier == "full" else self._settings.LLM_MODEL_MINI
