@@ -38,7 +38,12 @@ export function reduce(s: CopilotState, e: ChatEvent): CopilotState {
     case "done":
       return { ...s, thinking: false, tool: null, streaming: false, messages: patchLast({ turnId: e.data.turn_id }) };
     case "error":
-      return { ...s, thinking: false, tool: null, streaming: false, failure: { kind: "other", message: e.data.message } };
+      return {
+        ...s, thinking: false, tool: null, streaming: false,
+        // keep any partial answer, but don't leave an empty assistant bubble spinning on "…"
+        messages: last?.role === "assistant" && !last.text ? msgs.slice(0, -1) : msgs,
+        failure: { kind: "other", message: e.data.message },
+      }; // fmt: skip
     case "http_error": {
       const d = e.data;
       const kind = d.signedOut ? "signed_out" : d.status === 429 ? "rate_limited" : d.status === 503 ? "unavailable" : "other";

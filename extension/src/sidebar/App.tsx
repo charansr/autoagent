@@ -20,7 +20,7 @@ export function App({ scrape }: { scrape: ScrapeResult }) {
       {open && (
         <div className="space-y-3">
           {state.status === "loading" && <Skeleton />}
-          {state.status === "unreadable" && <ErrorState failure={{ kind: "other", message: "Unable to read this listing." }} />}
+          {state.status === "unreadable" && <ErrorState failure={{ kind: "other", message: `Unable to read this listing (${state.reason}).` }} />}
           {state.status === "error" && <ErrorState failure={state.failure} onRetry={retry} />}
           {state.status === "ready" && (
             <>
