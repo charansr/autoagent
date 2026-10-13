@@ -13,3 +13,7 @@ __pycache__/
 .venv/
 extension/.env
 extension/dist/
+extension/.env.e2e
+extension/dist-e2e/
+extension/dist-live/
+extension/test-results/

@@ -90,7 +90,7 @@ describe("sidebar", () => {
   it("explains on demand, shows a cached explanation immediately", async () => {
     mockWorker({ ...happy(), "POST /api/v1/listings/L1/explain": () => ok({ cached: false, explanation: { narrative: "Para one.\n\nPara two." } }) });
     render(<App scrape={scrape} />);
-    await userEvent.click(await screen.findByRole("button", { name: "Explain my scores" }));
+    await userEvent.click(await screen.findByText("Why these scores?"));
     expect(await screen.findByText("Para two.")).toBeInTheDocument();
 
     mockWorker(happy({ explanation: { narrative: "Already cached." } }));
