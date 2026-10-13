@@ -15,7 +15,14 @@ def test_row_gets_a_10k_mileage_bucket():
 
 @pytest.mark.parametrize(
     "bad",
-    [{"price": 0}, {"price": 400_000}, {"mileage": -1}, {"year": 1950}, {"make": ""}, {"model": None}],
+    [
+        {"price": 0},
+        {"price": 400_000},
+        {"mileage": -1},
+        {"year": 1950},
+        {"make": ""},
+        {"model": None},
+    ],
 )
 def test_implausible_rows_are_dropped(bad):
     assert to_row(listing(**bad)) is None

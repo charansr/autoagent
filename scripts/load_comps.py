@@ -34,23 +34,28 @@ async def main(path: str, dry_run: bool) -> None:
     print(f"{len(rows)} valid rows in {path}")
     if dry_run:
         return
-    pool = await asyncpg.create_pool(get_settings().DATABASE_URL, min_size=1, max_size=2)
-    added = 0
-    async with pool.acquire() as conn:
-        for make, model, year, bucket, price in rows:
-            exists = await conn.fetchval(
-                "SELECT 1 FROM market_comps WHERE make=$1 AND model=$2 AND year=$3 "
-                "AND mileage_bucket=$4 AND price=$5 AND source_listing_id IS NULL",
-                make, model, year, bucket, price,
-            )  # fmt: skip
-            if not exists:
-                await conn.execute(
-                    "INSERT INTO market_comps (make, model, year, mileage_bucket, price) "
-                    "VALUES ($1, $2, $3, $4, $5)",
-                    make, model, year, bucket, price,
-                )  # fmt: skip
-                added += 1
-    await pool.close()
+    conn = await asyncpg.connect(get_settings().DATABASE_URL)
+    # One round trip (the pooler dropped a connection during ~100 sequential inserts). unnest +
+    # NOT EXISTS keeps it idempotent: rows already present are skipped, so a rerun is safe.
+    makes, models, years, buckets, prices = (list(c) for c in zip(*rows, strict=True))
+    added = await conn.fetchval(
+        """
+        WITH ins AS (
+            INSERT INTO market_comps (make, model, year, mileage_bucket, price)
+            SELECT n.make, n.model, n.year, n.bucket, n.price
+            FROM unnest($1::text[], $2::text[], $3::int[], $4::int[], $5::numeric[])
+                 AS n(make, model, year, bucket, price)
+            WHERE NOT EXISTS (
+                SELECT 1 FROM market_comps c
+                WHERE c.make = n.make AND c.model = n.model AND c.year = n.year
+                  AND c.mileage_bucket = n.bucket AND c.price = n.price
+                  AND c.source_listing_id IS NULL)
+            RETURNING 1)
+        SELECT count(*) FROM ins
+        """,
+        makes, models, years, buckets, prices,
+    )  # fmt: skip
+    await conn.close()
     print(f"inserted {added} new comps ({len(rows) - added} already present)")
 
 
