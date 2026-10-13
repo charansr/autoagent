@@ -65,12 +65,25 @@ test.describe("sidebar", () => {
     await expect(sidebar(page).getByText(/low confidence/)).toBeVisible();
   });
 
+  test("first-time user is onboarded automatically so copilot/save work", async ({ ext }) => {
+    await stub.scenario({ needsOnboard: true });
+    await login(ext, "test@example.com", "pw").then((p) => p.getByText("Signed in as").waitFor());
+    await serveListing(ext.context, CL, "craigslist-camry-2007.html");
+    const page = await ext.context.newPage();
+    await page.goto(CL);
+    await expect(sidebar(page).getByText("82")).toBeVisible();
+    const reqs = await stub.requests();
+    expect(reqs.find((r) => r.path === "/api/v1/auth/onboard")?.body).toEqual({ email: "test@example.com" });
+    // onboarding happens before analyze, so the FK to users is satisfied for later writes
+    expect(reqs.findIndex((r) => r.path === "/api/v1/auth/onboard")).toBeLessThan(reqs.findIndex((r) => r.path === "/api/v1/analyze"));
+  });
+
   test("unreadable page shows the fallback and never calls the API", async ({ ext }) => {
     await login(ext, "test@example.com", "pw").then((p) => p.getByText("Signed in as").waitFor());
     await ext.context.route(CL, (r) => r.fulfill({ contentType: "text/html", body: "<html><body><span id='titletextonly'>x</span></body></html>" }));
     const page = await ext.context.newPage();
     await page.goto(CL);
-    await expect(sidebar(page).getByText("Unable to read this listing.")).toBeVisible();
+    await expect(sidebar(page).getByText(/Unable to read this listing \(/)).toBeVisible();
     expect((await stub.requests()).some((r) => r.path === "/api/v1/analyze")).toBe(false);
   });
 

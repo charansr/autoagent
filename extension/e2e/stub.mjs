@@ -40,6 +40,8 @@ createServer(async (req, res) => {
   }
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return json(res, 401, { detail: "Invalid token" });
 
+  if (path === "/api/v1/auth/onboard") { scenario.onboarded = true; return json(res, 200, { created: true }); }
+  if (path === "/api/v1/auth/me" && scenario.needsOnboard && !scenario.onboarded) return json(res, 404, { detail: "User not found" });
   if (path === "/api/v1/auth/me") return json(res, 200, { email: "test@example.com", monthly_mileage_est: 900, age_bracket: "25-34" });
   if (path === "/api/v1/quota") return json(res, 200, { analyze_limit: 10, analyze_remaining: 7 });
   if (path === "/api/v1/analyze") {
