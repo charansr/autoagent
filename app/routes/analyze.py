@@ -276,6 +276,11 @@ async def analyze_listing(
         score_components_json=score_components,
     )
 
+    # The listing now feeds Deal Score for later listings of the same year/make/model.
+    await comps_repo.add_from_listing(
+        record.id, listing.make, listing.model, listing.year, listing.price, listing.mileage
+    )
+
     return {
         "cached": False,
         "listing_id": record.id,

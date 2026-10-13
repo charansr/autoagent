@@ -9,6 +9,7 @@ from app.dependencies import (
 )
 from app.repositories.scores_repository import ScoresRepository
 from app.services.llm import LLMService
+from app.services.score_text import EXPLAIN_VERSION
 
 router = APIRouter()
 
@@ -47,7 +48,8 @@ async def explain_listing(
     # This is the same DB-as-cache pattern as /analyze, but for LLM output
     # specifically. A narrative explanation never changes for a given set of
     # scores, so there's no reason to regenerate it.
-    if score_record.explain_json is not None:
+    # Older explanations (prompt v1: raw field names, zeros for missing data) are regenerated.
+    if (score_record.explain_json or {}).get("v") == EXPLAIN_VERSION:
         return {"cached": True, "explanation": score_record.explain_json}
 
     # --- Generate explanation ---
