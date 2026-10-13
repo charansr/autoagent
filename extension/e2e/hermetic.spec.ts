@@ -83,7 +83,8 @@ test.describe("sidebar", () => {
     await ext.context.route(CL, (r) => r.fulfill({ contentType: "text/html", body: "<html><body><span id='titletextonly'>x</span></body></html>" }));
     const page = await ext.context.newPage();
     await page.goto(CL);
-    await expect(sidebar(page).getByText(/Unable to read this listing \(/)).toBeVisible();
+    // the content script retries for 8s (page may still be hydrating) before giving up
+    await expect(sidebar(page).getByText(/Unable to read this listing \(/)).toBeVisible({ timeout: 15_000 });
     expect((await stub.requests()).some((r) => r.path === "/api/v1/analyze")).toBe(false);
   });
 
