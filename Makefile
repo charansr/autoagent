@@ -1,7 +1,7 @@
 PY := .venv/bin
 OPENAPI_TS := openapi-typescript@7.13.0
 
-.PHONY: dev test eval migrate gen-types lint check build-ext e2e e2e-live
+.PHONY: dev test eval migrate gen-types lint check build-ext e2e e2e-live verify
 
 dev:
 	$(PY)/uvicorn app.main:app --reload
@@ -41,3 +41,7 @@ e2e:
 # Real extension against the real local API (`make dev`) and live sites. Spends a few cents of OpenAI.
 e2e-live:
 	cd extension && npm run e2e:live
+
+# Run before saying "done" on anything that touches the API or the extension: unit tests,
+# lint, types, then the real extension in a real browser (hermetic, then live on a fresh listing).
+verify: check e2e e2e-live
