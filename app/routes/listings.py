@@ -50,5 +50,7 @@ async def get_listing(
         if s
         else None,
         score_components=s.score_components_json if s else None,
-        explanation=s.explain_json if s and s.explain_json.get("v") == EXPLAIN_VERSION else None,
+        explanation=s.explain_json
+        if s and (s.explain_json or {}).get("v") == EXPLAIN_VERSION
+        else None,
     )

@@ -217,6 +217,18 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
     assert r.status_code == 200 and r.json()["cached"] is True
 
 
+def test_listing_with_no_explanation_yet_still_loads():
+    # a freshly analysed listing has explain_json = NULL (regressed once: .get on None -> 500)
+    class FreshScores:
+        async def get_by_listing_id(self, listing_id):
+            return ScoreRecord(**{**SCORES.__dict__, "explain_json": None})
+
+    c = client(FakeUsage())
+    c.app.dependency_overrides[deps.get_scores_repo] = FreshScores
+    r = c.get("/api/v1/listings/l1")
+    assert r.status_code == 200 and r.json()["explanation"] is None
+
+
 def test_stale_explanation_is_hidden_so_the_sidebar_regenerates_it():
     class StaleScores:
         async def get_by_listing_id(self, listing_id):
