@@ -24,6 +24,7 @@ from app.repositories.market_comps_repository import MarketCompsRepository
 from app.repositories.reliability_repository import ReliabilityRepository
 from app.repositories.scores_repository import ScoresRepository
 from app.routes.listings import Scorecard
+from app.services.complaints import complaint_baseline
 from app.services.llm import LLMService
 from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
@@ -31,25 +32,8 @@ from scoring.reliability import reliability_subscore
 from scoring.risk_score import risk_score
 
 router = APIRouter()
+RELIABILITY_SOURCES = ("reddit",)
 EP = "/api/v1/analyze"  # llm_usage.endpoint label
-
-# ---------------------------------------------------------------------------
-# YMM average complaint counts — used to normalise the NHTSA complaint
-# sub-score in risk_score(). Popular models get thousands of complaints
-# purely from volume; normalising against the YMM average corrects for that.
-# v2 will compute this from real NHTSA data aggregated over time.
-# ---------------------------------------------------------------------------
-YMM_AVG_COMPLAINTS: dict[tuple[str, str], float] = {
-    ("Honda", "Civic"): 45.0,
-    ("Toyota", "Camry"): 60.0,
-    ("Ford", "F-150"): 120.0,
-    ("Chevrolet", "Silverado 1500"): 90.0,
-    ("Honda", "Accord"): 55.0,
-    ("Toyota", "Corolla"): 40.0,
-    ("Nissan", "Altima"): 70.0,
-    ("Chevrolet", "Corvette"): 25.0,
-}
-YMM_AVG_COMPLAINTS_DEFAULT = 50.0
 
 # EPA combined MPG by (make, model) — used for fuel cost estimate.
 # v2 will call fueleconomy.gov API keyed on VIN or YMM.
@@ -128,16 +112,24 @@ async def analyze_listing(
     # The query text front-loads YMM ("2019 Honda Civic reliability…") because
     # NHTSA chunks also start with YMM, which dramatically improves cosine
     # similarity vs a generic query like "transmission failure".
-    features, complaints, vin_report, comps, query_embedding = await asyncio.gather(
+    (
+        features,
+        complaints,
+        vin_report,
+        comp_set,
+        query_embedding,
+        complaint_avg,
+    ) = await asyncio.gather(
         llm.extract_features(listing.description, endpoint=EP, user_id=user_id),
         nhtsa.get_complaints(listing.make, listing.model, listing.year),
         nhtsa.get_recalls(listing.make, listing.model, listing.year),
-        comps_repo.get_comps(listing.make, listing.model, listing.year),
+        comps_repo.get_comp_set(listing.make, listing.model, listing.year),
         llm.embed(
             f"{listing.year} {listing.make} {listing.model} reliability problems issues",
             endpoint=EP,
             user_id=user_id,
         ),
+        complaint_baseline(nhtsa, listing.make, listing.model, listing.year),
     )
 
     # --- RAG reliability lookup (sequential — depends on query_embedding) ---
@@ -154,6 +146,9 @@ async def analyze_listing(
             model=listing.model,
             year=listing.year,
             query_embedding=query_embedding,
+            # NHTSA complaint chunks are negative by construction, so they can't show that a model
+            # is reliable; only discussion sources may feed the reliability sub-score.
+            sources=RELIABILITY_SOURCES,
         )
         if rag_chunks:
             signals = await llm.extract_reliability_signals(
@@ -186,11 +181,9 @@ async def analyze_listing(
     # --- Compute scores ---
     # All three scoring functions are pure Python — no I/O, no LLM.
     # They run synchronously in under 1ms total.
-    comp_prices = [float(c.price) for c in comps]
+    comp_prices = comp_set.prices
     ymm_avg_price = statistics.mean(comp_prices) if comp_prices else 0.0
-    ymm_avg_mileage = (
-        statistics.mean([c.mileage_bucket for c in comps if c.mileage_bucket]) if comps else 0.0
-    )
+    ymm_avg_mileage = statistics.mean(comp_set.mileages) if comp_set.mileages else 0.0
 
     deal = deal_score(
         listing_price=listing.price,
@@ -202,14 +195,11 @@ async def analyze_listing(
         ymm_avg_price=ymm_avg_price,
     )
 
-    ymm_avg_complaints = YMM_AVG_COMPLAINTS.get(
-        (listing.make, listing.model), YMM_AVG_COMPLAINTS_DEFAULT
-    )
     risk = risk_score(
         open_recall_count=vin_report.open_recall_count,
         closed_recall_count=vin_report.closed_recall_count,
         complaint_count=len(complaints),
-        ymm_avg_complaint_count=ymm_avg_complaints,
+        ymm_avg_complaint_count=complaint_avg,
         owner_count=features.owner_count,
         owner_count_confidence=features.owner_count_confidence,
         accident_mentioned=features.accident_mentioned,
@@ -261,7 +251,10 @@ async def analyze_listing(
             "depreciation_monthly": cost.depreciation_monthly,
         },
         "inputs": {
-            "comp_count": len(comps),
+            "comp_count": len(comp_set.prices),
+            "comps_nearby_years": comp_set.nearby,
+            "comp_years": comp_set.years_used,
+            "complaint_baseline": complaint_avg,
             "open_recall_count": vin_report.open_recall_count,
             "complaint_count": len(complaints),
             "vin_decoded": vehicle_specs is not None and vehicle_specs.decoded,

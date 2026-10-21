@@ -28,7 +28,7 @@ def test_no_internal_field_names_leak():
 def test_risk_direction_and_unmeasured_parts_are_stated():
     text = describe_scores(COMPONENTS)
     assert "67 out of 100" in text and "higher means LOWER risk" in text
-    assert "3,615 complaints" in text
+    assert "3,615 on file" in text
     assert "not measured" in text  # owners + owner-reported reliability
     assert "no VIN" in text
 
@@ -39,3 +39,12 @@ def test_scored_deal_lists_its_parts_in_words():
     text = describe_scores(c)
     assert "Deal Score: 82 out of 100" in text
     assert "only a few comparable listings" in text.lower()  # low-confidence disclosure
+
+
+def test_nearby_year_comps_and_missing_complaint_baseline_are_disclosed():
+    c = {**COMPONENTS, "deal": {"score": 70, "low_confidence": False}}
+    c["inputs"] = {**c["inputs"], "comps_nearby_years": True}
+    c["risk"] = {**c["risk"], "complaint_sub": None}
+    text = describe_scores(c)
+    assert "nearby years" in text and "adjusted for age" in text
+    assert "complaints filed with NHTSA: not measured" in text

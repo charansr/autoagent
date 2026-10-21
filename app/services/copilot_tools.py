@@ -109,7 +109,8 @@ async def vin_lookup(a: VinArgs, ctx: ToolContext):
 
 async def market_pricing(_: NoArgs, ctx: ToolContext):
     l = ctx.listing  # noqa: E741
-    prices = [float(c.price) for c in await ctx.comps_repo.get_comps(l.make, l.model, l.year)]
+    comp_set = await ctx.comps_repo.get_comp_set(l.make, l.model, l.year)
+    prices = comp_set.prices
     if not prices:
         return {"comp_count": 0, "note": "insufficient data: no comparable listings stored"}
     avg = statistics.mean(prices)
@@ -121,6 +122,11 @@ async def market_pricing(_: NoArgs, ctx: ToolContext):
         "max": max(prices),
         "listing_price": l.price,
         "pct_vs_average": round((l.price - avg) / avg * 100, 1),
+        "basis": (
+            f"same model, nearby years {comp_set.years_used}, prices adjusted for age"
+            if comp_set.nearby
+            else "same model and year"
+        ),
     }
 
 
@@ -171,9 +177,9 @@ async def cost_estimator(a: CostArgs, ctx: ToolContext):
 
 async def seller_drafter(a: DraftArgs, ctx: ToolContext):
     l = ctx.listing  # noqa: E741
-    comps = await ctx.comps_repo.get_comps(l.make, l.model, l.year)
+    comp_set = await ctx.comps_repo.get_comp_set(l.make, l.model, l.year)
     return await listing_actions.draft_seller_message(
-        ctx.llm, l, ctx.scores, [float(c.price) for c in comps], goal=a.goal, user_id=ctx.user_id
+        ctx.llm, l, ctx.scores, comp_set.prices, goal=a.goal, user_id=ctx.user_id
     )
 
 

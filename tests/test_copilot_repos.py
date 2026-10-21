@@ -16,7 +16,9 @@ from app.repositories.saved_listings_repository import SavedListingsRepository
 
 @pytest.mark.integration
 async def test_copilot_feedback_saved_sql():
-    pool = await asyncpg.create_pool(dsn=get_settings().DATABASE_URL)
+    pool = await asyncpg.create_pool(
+        dsn=get_settings().DATABASE_URL, min_size=1, max_size=3
+    )  # Supabase session pooler has few slots
     user_id = str(await pool.fetchval("SELECT id FROM users LIMIT 1"))
     other_user = str(uuid.uuid4())
     listing_repo, copilot = ListingRepository(pool), CopilotRepository(pool)

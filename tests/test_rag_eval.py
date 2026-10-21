@@ -97,7 +97,9 @@ async def _run_rag_eval() -> dict:
     golden = json.loads(GOLDEN_QUESTIONS_PATH.read_text())
 
     settings = get_settings()
-    pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL)
+    pool = await asyncpg.create_pool(
+        dsn=settings.DATABASE_URL, min_size=1, max_size=3
+    )  # Supabase session pooler has few slots
     embedding_repo = EmbeddingRepository(pool, settings.SIMILARITY_THRESHOLD)
     llm_service = LLMService(settings, UsageRepository(pool))
 
