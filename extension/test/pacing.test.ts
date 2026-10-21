@@ -32,6 +32,7 @@ describe("acceptListing", () => {
   const ok: ScrapedListing = { url: "u", platform: "craigslist", title: "t", price: 9000, year: 2014, make: "Toyota", model: "Camry", mileage: 90000, description: "d", days_on_market: 1 };
   const target = { make: "Toyota", model: "Camry", year: 2014 };
   it("accepts a matching, sane listing", () => expect(acceptListing(ok, target)).toBe(true));
+  it("ignores model casing (the scraper upper-cases tokens like 4RUNNER)", () => expect(acceptListing({ ...ok, model: "4RUNNER" }, { ...target, model: "4Runner" })).toBe(true));
   it.each<[ScrapedListing, string]>([
     [{ ...ok, year: 2013 }, "wrong year"],
     [{ ...ok, model: "Corolla" }, "wrong model"],
@@ -43,9 +44,9 @@ describe("acceptListing", () => {
 });
 
 describe("targets", () => {
-  it("plans ~100 listings concentrated in few year/model groups so each reaches 5 comps", () => {
+  it("plans many listings in groups of >= 5 comps each", () => {
     const total = TARGETS.reduce((n, t) => n + t.want, 0);
-    expect(total).toBeGreaterThanOrEqual(100);
+    expect(total).toBeGreaterThanOrEqual(300);
     expect(TARGETS.every((t) => t.want >= 5)).toBe(true);
     expect(new Set(TARGETS.map((t) => `${t.make}${t.model}${t.year}`)).size).toBe(TARGETS.length);
   });

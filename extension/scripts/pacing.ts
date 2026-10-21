@@ -22,23 +22,34 @@ export interface Target {
   want: number;
 }
 
-// 18 popular year/model groups x 6 = 108 listings. Concentrated on purpose: Deal Score needs
-// >= 5 comps of the same year, so 100 spread thinly across many years would score nothing.
-const g = (make: string, model: string, years: number[]): Target[] => years.map((year) => ({ make, model, year, want: 6 }));
+// Deal Score matches the same model within +-2 model years, so anchors every 5 years (2008, 2013,
+// 2018) cover 2006-2020 per model with ~5 listings each. The first 18 groups below were collected
+// earlier; rerunning skips any group already complete (the output file is resumable).
+const g = (make: string, model: string, years: number[], want = 5): Target[] => years.map((year) => ({ make, model, year, want }));
+const ANCHORS = [2008, 2013, 2018];
+const OLD: Array<[string, string]> = [["Toyota", "Camry"], ["Honda", "Civic"], ["Honda", "Accord"], ["Toyota", "Corolla"], ["Honda", "CR-V"], ["Toyota", "RAV4"], ["Ford", "F-150"]];
+const NEW: Array<[string, string]> = [
+  ["Toyota", "4Runner"], ["Toyota", "Tacoma"], ["Toyota", "Highlander"], ["Toyota", "Prius"],
+  ["Honda", "Odyssey"], ["Honda", "Pilot"], ["Ford", "Escape"], ["Ford", "Focus"], ["Ford", "Mustang"],
+  ["Chevrolet", "Silverado 1500"], ["Chevrolet", "Malibu"], ["Chevrolet", "Equinox"],
+  ["Nissan", "Altima"], ["Nissan", "Sentra"], ["Nissan", "Rogue"], ["Jeep", "Wrangler"],
+  ["Subaru", "Outback"], ["Subaru", "Forester"], ["Hyundai", "Elantra"], ["Hyundai", "Sonata"],
+];
 export const TARGETS: Target[] = [
-  ...g("Toyota", "Camry", [2012, 2014, 2016]),
-  ...g("Honda", "Civic", [2013, 2015, 2017]),
-  ...g("Honda", "Accord", [2013, 2015, 2017]),
-  ...g("Toyota", "Corolla", [2014, 2016, 2018]),
-  ...g("Honda", "CR-V", [2013, 2015, 2017]),
-  ...g("Toyota", "RAV4", [2013, 2016]),
-  ...g("Ford", "F-150", [2015]),
+  // earlier collection: concentrated 2012-2018 groups, 6 each
+  ...g("Toyota", "Camry", [2012, 2014, 2016], 6), ...g("Honda", "Civic", [2013, 2015, 2017], 6),
+  ...g("Honda", "Accord", [2013, 2015, 2017], 6), ...g("Toyota", "Corolla", [2014, 2016, 2018], 6),
+  ...g("Honda", "CR-V", [2013, 2015, 2017], 6), ...g("Toyota", "RAV4", [2013, 2016], 6),
+  ...g("Ford", "F-150", [2015], 6),
+  // new: wide coverage so +-2 year matching finds comps for any common model/year
+  ...OLD.flatMap(([mk, md]) => g(mk, md, [2008, 2020])),
+  ...NEW.flatMap(([mk, md]) => g(mk, md, ANCHORS)),
 ];
 
 /** Keep only listings that really are the target car at a believable price/mileage (no bait prices). */
 export function acceptListing(l: ScrapedListing, t: Pick<Target, "make" | "model" | "year">): boolean {
   return (
-    l.year === t.year && l.make === t.make && l.model === t.model &&
+    l.year === t.year && l.make === t.make && l.model.toLowerCase() === t.model.toLowerCase() &&
     l.price >= 1_500 && l.price <= 150_000 && l.mileage >= 1_000 && l.mileage <= 400_000
   ); // fmt: skip
 }
