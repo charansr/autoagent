@@ -22,7 +22,9 @@ from app.services.llm import LLMService
 @pytest.mark.integration
 async def test_two_turn_session_on_a_seeded_listing():
     settings = get_settings()
-    pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL)
+    pool = await asyncpg.create_pool(
+        dsn=settings.DATABASE_URL, min_size=1, max_size=3
+    )  # Supabase session pooler has few slots
     llm = LLMService(settings, UsageRepository(pool))
     nhtsa = NHTSAClient()
     listing_repo, scores_repo = ListingRepository(pool), ScoresRepository(pool)
