@@ -28,6 +28,11 @@ def describe_scores(components: dict) -> str:
             if deal.get("low_confidence")
             else ""
         )
+        if inputs.get("comps_nearby_years"):
+            note += (
+                " Too few listings of this exact year existed, so it was compared with the same "
+                "model from nearby years, with prices adjusted for age."
+            )
         lines.append(
             f"Deal Score: {deal['score']} out of 100 (higher means cheaper than comparable listings).{note}"
         )
@@ -46,8 +51,13 @@ def describe_scores(components: dict) -> str:
         lines.append(f"- open recalls: {recalls} found, rated {_word(risk.get('recall_sub') or 0)}")
         if risk.get("complaint_sub") is not None:
             lines.append(
-                f"- owner complaints filed with NHTSA: {inputs.get('complaint_count', 0):,} complaints "
-                f"on file, rated {_word(risk['complaint_sub'])} compared with typical cars"
+                f"- owner complaints filed with NHTSA: {inputs.get('complaint_count', 0):,} on file, "
+                f"rated {_word(risk['complaint_sub'])} compared with other years of this same model "
+                "(popular cars always have many complaints, so it is not compared with other models)"
+            )
+        else:
+            lines.append(
+                "- owner complaints filed with NHTSA: not measured (no baseline for this model)"
             )
         for label, key in (
             ("number of previous owners", "owner_sub"),
