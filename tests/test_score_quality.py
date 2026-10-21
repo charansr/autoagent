@@ -12,7 +12,7 @@ import pytest
 
 from app.config import get_settings
 from app.repositories.market_comps_repository import MarketCompsRepository
-from app.routes.analyze import YMM_AVG_COMPLAINTS, YMM_AVG_COMPLAINTS_DEFAULT
+from app.services.complaints import complaint_baseline
 from scoring.risk_score import risk_score
 
 # What a shopper actually opens on Craigslist: popular models across a normal range of years.
@@ -25,7 +25,7 @@ COMMON_CARS = [
 
 
 @pytest.mark.integration
-@pytest.mark.xfail(strict=True, reason="exact-year comps only; needs approved comps recalibration")
+@pytest.mark.xfail(strict=True, reason="waiting on the wider comps collection to be loaded")
 async def test_common_cars_have_enough_comps_for_a_deal_score():
     pool = await asyncpg.create_pool(get_settings().DATABASE_URL, min_size=1, max_size=2)
     try:
@@ -33,7 +33,7 @@ async def test_common_cars_have_enough_comps_for_a_deal_score():
         short = [
             f"{y} {mk} {md}: {n} comps"
             for y, mk, md in COMMON_CARS
-            if (n := len(await repo.get_comps(mk, md, y))) < 5
+            if (n := len((await repo.get_comp_set(mk, md, y)).prices)) < 5
         ]
     finally:
         await pool.close()
@@ -50,10 +50,21 @@ RELIABLE_CLEAN_CARS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="complaint sub-score is 0 for every popular model")
+class Neighbours:
+    """NHTSA stand-in: this model's other years all have about the same complaint count."""
+
+    def __init__(self, typical):
+        self.typical = typical
+
+    async def get_complaint_count(self, make, model, year):
+        return self.typical
+
+
 @pytest.mark.parametrize(("name", "make", "model", "complaints"), RELIABLE_CLEAN_CARS)
-def test_clean_one_owner_reliable_car_is_not_rated_risky(name, make, model, complaints):
-    avg = YMM_AVG_COMPLAINTS.get((make, model), YMM_AVG_COMPLAINTS_DEFAULT)
+async def test_clean_one_owner_typical_year_of_a_popular_car_is_not_rated_risky(
+    name, make, model, complaints
+):
+    avg = await complaint_baseline(Neighbours(complaints), make, model, 2015)
     r = risk_score(
         open_recall_count=0, closed_recall_count=0,
         complaint_count=complaints, ymm_avg_complaint_count=avg,
@@ -62,3 +73,13 @@ def test_clean_one_owner_reliable_car_is_not_rated_risky(name, make, model, comp
         rag_reliability_score=None,
     )  # fmt: skip
     assert r.score >= 75, f"{name}: clean listing scored {r.score} (green band starts at 75)"
+
+
+async def test_an_unusually_bad_model_year_is_still_penalised():
+    # 3x the complaints of its sibling years must not be waved through just because it is popular
+    avg = await complaint_baseline(Neighbours(300), "Toyota", "Camry", 2012)
+    r = risk_score(
+        open_recall_count=0, closed_recall_count=0, complaint_count=900, ymm_avg_complaint_count=avg,
+        owner_count=1, owner_count_confidence=0.9, accident_mentioned=False, accident_confidence=0.9,
+    )  # fmt: skip
+    assert r.complaint_sub == 0 and r.score < 80
