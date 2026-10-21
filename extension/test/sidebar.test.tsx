@@ -58,6 +58,7 @@ describe("sidebar", () => {
     expect(screen.getByText("Great deal")).toBeInTheDocument(); // 82 -> green
     expect(screen.getByText("High risk")).toBeInTheDocument(); // risk 41 -> orange
     expect(screen.getByText("$612/mo")).toBeInTheDocument();
+    expect(screen.getByText(/higher = safer/)).toBeInTheDocument(); // 67 must not read as "67% risky"
     expect(screen.getByText(/7 of 10 analyses left/)).toBeInTheDocument();
     const analyze = send.mock.calls.map((c) => c[0]).find((m) => m.type === "api" && m.path === "/api/v1/analyze");
     expect(analyze).toMatchObject({ body: { user_monthly_miles: 900, user_age_bracket: "25-34", price: 9500 } });
