@@ -262,3 +262,14 @@ def test_score_bounded_0_to_100():
         accident_confidence=0.9,
     )
     assert 0 <= result.score <= 100
+
+
+def test_no_complaint_baseline_excludes_the_complaint_sub_score():
+    from scoring.risk_score import risk_score
+
+    r = risk_score(
+        open_recall_count=0, closed_recall_count=0, complaint_count=400, ymm_avg_complaint_count=None,
+        owner_count=1, owner_count_confidence=0.9, accident_mentioned=False, accident_confidence=0.9,
+    )  # fmt: skip
+    assert r.complaint_sub is None and "complaint" in r.excluded
+    assert r.score == 100  # weight redistributed over the clean sub-scores that remain

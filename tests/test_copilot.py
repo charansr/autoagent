@@ -63,8 +63,10 @@ class FakeComps:
     def __init__(self, prices=(12000, 14000)):
         self.prices = prices
 
-    async def get_comps(self, make, model, year, limit=50):
-        return [SimpleNamespace(price=p) for p in self.prices]
+    async def get_comp_set(self, make, model, year):
+        from app.repositories.market_comps_repository import CompSet
+
+        return CompSet(prices=[float(p) for p in self.prices], exact_count=len(self.prices))
 
 
 def make_ctx(llm, comps=None):
@@ -460,7 +462,7 @@ async def test_non_draft_question_is_not_forced():
 
 async def test_failed_draft_tool_falls_back_to_the_model_unforced():
     class Boom(FakeComps):
-        async def get_comps(self, *a, **k):
+        async def get_comp_set(self, *a, **k):
             raise RuntimeError("db down")
 
     llm = FakeLLM([("", [call("seller_drafter", {})]), ("Sorry, I could not draft that.", [])])

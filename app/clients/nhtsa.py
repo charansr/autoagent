@@ -1,3 +1,4 @@
+import time
 from dataclasses import dataclass, field
 
 import httpx
@@ -58,6 +59,27 @@ class NHTSAClient:
         # The client is created without entering async context here.
         # It gets properly opened/closed in the lifespan event in main.py.
         self._client = httpx.AsyncClient(timeout=TIMEOUT)
+        self._count_cache: dict[tuple, tuple[float, int]] = {}
+
+    async def get_complaint_count(self, make: str, model: str, year: int) -> int | None:
+        """Number of NHTSA complaints for a make/model/year, or None if NHTSA failed (a failure
+        must not read as "zero complaints"). Cached 24h: the neighbour-year baseline asks for the
+        same counts again and again."""
+        key = (make.lower(), model.lower(), year)
+        hit = self._count_cache.get(key)
+        if hit and time.monotonic() - hit[0] < 86_400:
+            return hit[1]
+        try:
+            response = await self._client.get(
+                f"{NHTSA_BASE}/complaints/complaintsByVehicle",
+                params={"make": make, "model": model, "modelYear": year},
+            )
+            response.raise_for_status()
+            count = len(response.json().get("results", []))
+        except Exception:
+            return None
+        self._count_cache[key] = (time.monotonic(), count)
+        return count
 
     async def close(self):
         await self._client.aclose()
