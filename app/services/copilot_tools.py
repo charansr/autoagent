@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.routes.analyze import EPA_MPG, EPA_MPG_DEFAULT
+from app.clients.fuel import EPA_MPG, EPA_MPG_DEFAULT
 from app.services import listing_actions
 from app.services.retriever import ListingRetriever
 from scoring.cost import monthly_cost
