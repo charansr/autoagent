@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     QUOTA_DRAFTS_PER_DAY: int = 20
     # Proactive search (the Celery worker). Without APIFY_TOKEN nothing is scraped.
     APIFY_TOKEN: str | None = None
+    APIFY_BASE_URL: str = "https://api.apify.com"  # tests point this at a stub
     APIFY_CRAIGSLIST_ACTOR: str = "fmchisti/craigslist-vehicles-scraper"
     APIFY_CARS_ACTOR: str = "fmchisti/cars-com-scraper"
     SCRAPE_INTERVAL_HOURS: float = 2

@@ -1,5 +1,5 @@
 // Full-stack end to end: the real web app, the real API and a real Postgres (docker compose),
-// with stand-ins only for Supabase Auth and OpenAI. Free and deterministic.
+// with stand-ins only for Supabase Auth, OpenAI and Apify. Free and deterministic.
 import { defineConfig } from "@playwright/test";
 
 const DATABASE_URL = process.env.E2E_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:54329/autoagent";
@@ -9,7 +9,9 @@ export const apiEnv = {
   SUPABASE_URL: "http://localhost:54340",
   OPENAI_API_KEY: "sk-test",
   OPENAI_BASE_URL: "http://localhost:54341/v1",
-  REDIS_URL: process.env.E2E_REDIS_URL ?? "",
+  REDIS_URL: process.env.E2E_REDIS_URL ?? "redis://localhost:63799/9", // its own database
+  APIFY_TOKEN: "stub",
+  APIFY_BASE_URL: "http://localhost:54341",
   CORS_ORIGINS: '["http://localhost:5175"]',
   LANGSMITH_TRACING: "false",
   LANGCHAIN_TRACING_V2: "false",
