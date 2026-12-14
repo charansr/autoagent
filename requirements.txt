@@ -20,3 +20,7 @@ psycopg2-binary==2.9.12
 # LangChain retriever wrapper (Phase 2); agent tooling in Phase 3
 langchain-core==1.4.1
 langgraph==1.2.4
+# Phase 6: quotas, spend counter and background jobs
+redis==8.2.1
+celery==5.7.0
+flower==2.2.0
