@@ -1,0 +1,94 @@
+"""Every repository method against a real Postgres. Unit tests use fakes, so a query that
+Postgres rejects (it happened: get_comp_set's untyped `$3 - $4` broke every new analysis) only
+shows up here. Free; runs in CI."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import asyncpg
+import pytest
+
+from app.config import get_settings
+from app.repositories.listing_repository import ListingRepository
+from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.scores_repository import ScoresRepository
+from app.repositories.usage_repository import UsageRepository
+from app.repositories.user_repository import EmailTaken, UserRepository
+from tests.dbutil import ensure_user
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+async def pool():
+    p = await asyncpg.create_pool(get_settings().DATABASE_URL, min_size=1, max_size=2)
+    yield p
+    await p.close()
+
+
+async def test_listing_comps_and_scores_queries(pool):
+    listings, comps, scores = (
+        ListingRepository(pool),
+        MarketCompsRepository(pool),
+        ScoresRepository(pool),
+    )
+    make, url = "ZzRepo", f"https://example.test/sql/{uuid.uuid4()}"
+    rec = await listings.create(
+        url=url, platform="craigslist", title="t", price=8000, year=2010, make=make, model="M",
+        mileage=90_000, description="d",
+    )  # fmt: skip
+    try:
+        assert (await listings.get_by_id(rec.id)).url == url
+        assert (await listings.get_by_url_hash(rec.url_hash)).id == rec.id
+        await comps.add_from_listing(rec.id, make, "M", 2010, 8000, 90_000)
+        assert (await comps.get_comps(make, "M", 2010))[0].price == 8000
+        near = await comps.get_comp_set("zzrepo", "m", 2011)  # +-2 years, case-insensitive
+        assert near.nearby and len(near.prices) == 1
+
+        await scores.create(rec.id, 50.0, None, 400.0, {"a": 1})
+        await scores.update_explain_json(rec.id, {"narrative": "n"})
+        got = await scores.get_by_listing_id(rec.id)
+        assert (got.deal_score, got.risk_score, got.explain_json) == (
+            50.0,
+            None,
+            {"narrative": "n"},
+        )
+    finally:
+        await pool.execute("DELETE FROM market_comps WHERE make = $1", make)
+        await pool.execute("DELETE FROM scores WHERE listing_id = $1::uuid", rec.id)
+        await pool.execute("DELETE FROM listings WHERE id = $1::uuid", rec.id)
+
+
+async def test_user_and_usage_queries(pool):
+    users, usage = UserRepository(pool), UsageRepository(pool)
+    existing = await ensure_user(pool)
+    uid, email = str(uuid.uuid4()), f"{uuid.uuid4()}@example.test"
+    start = datetime.now(UTC) - timedelta(minutes=1)
+    try:
+        made = await users.upsert(
+            user_id=uid, email=email, zip_code="94568", age_bracket=None, monthly_mileage_est=None
+        )
+        assert made.id == uid and (await users.get_by_user_id(uid)).zip_code == "94568"
+        assert await users.create(user_id=uid, email=email) is None  # already there: no error
+        with pytest.raises(EmailTaken):
+            await users.upsert(
+                user_id=str(uuid.uuid4()),
+                email=email,
+                zip_code=None,
+                age_bracket=None,
+                monthly_mileage_est=None,
+            )
+        before = await usage.spend_since(start)
+        for who in (existing, str(uuid.uuid4())):  # an unknown user must not lose the cost row
+            await usage.log(
+                user_id=who,
+                endpoint="test:sql",
+                model="m",
+                prompt_tokens=1,
+                completion_tokens=1,
+                cost_usd=0.25,
+            )
+        assert await usage.spend_since(start) == pytest.approx(before + 0.5)
+    finally:
+        await pool.execute("DELETE FROM llm_usage WHERE endpoint = 'test:sql'")
+        await pool.execute("DELETE FROM users WHERE id = $1::uuid", uid)

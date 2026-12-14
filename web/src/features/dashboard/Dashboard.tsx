@@ -80,7 +80,7 @@ export function Dashboard() {
                 Compare 2 cars
               </Link>
             )}
-            <label className="flex items-center gap-2 text-sm font-bold">
+            <label className="flex items-center gap-2 whitespace-nowrap text-sm font-bold">
               Sort by
               <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`w-auto font-normal ${inputClass}`}>
                 {Object.entries(SORTS).map(([k, label]) => (
