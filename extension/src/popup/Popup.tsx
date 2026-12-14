@@ -1,7 +1,7 @@
 import type { components } from "@api-types";
 import { useEffect, useState } from "react";
 import { api, send, type AuthState } from "../messaging";
-import { Button } from "../sidebar/ui";
+import { Button, buttonClass, inputClass } from "@autoagent/shared/ui/base";
 
 const WEB_APP = import.meta.env.VITE_WEB_APP_URL;
 
@@ -39,10 +39,10 @@ export function Popup() {
     await refresh();
   }
 
-  if (!auth) return <p className="p-4 text-sm">Loading…</p>;
+  if (!auth) return <p className="p-4 text-sm text-muted">Loading…</p>;
   return (
-    <main className="space-y-3 p-4 font-sans text-sm text-slate-900">
-      <h1 className="text-base font-bold">AutoAgent</h1>
+    <main className="space-y-3 bg-paper p-4 font-sans text-sm text-ink">
+      <h1 className="border-b-2 border-ink pb-2 text-lg font-black">AutoAgent</h1>
       {auth.signedIn ? (
         <>
           <p>Signed in as {auth.email}</p>
@@ -52,7 +52,7 @@ export function Popup() {
             </p>
           )}
           <div className="flex gap-2">
-            <a className="rounded-md bg-slate-200 px-3 py-1.5 font-medium" href={WEB_APP} target="_blank" rel="noreferrer">
+            <a className={buttonClass("secondary")} href={WEB_APP} target="_blank" rel="noreferrer">
               Open web app
             </a>
             <Button onClick={() => void logout()}>Log out</Button>
@@ -60,12 +60,12 @@ export function Popup() {
         </>
       ) : (
         <form onSubmit={(e) => void login(e)} className="space-y-2">
-          <input name="email" type="email" required placeholder="Email" className="w-full rounded-md border border-slate-300 px-2 py-1.5" />
-          <input name="password" type="password" required placeholder="Password" className="w-full rounded-md border border-slate-300 px-2 py-1.5" />
-          {error && <p role="alert" className="text-red-700">{error}</p>}
+          <input name="email" type="email" required placeholder="Email" className={inputClass} />
+          <input name="password" type="password" required placeholder="Password" className={inputClass} />
+          {error && <p role="alert" className="text-bad">{error}</p>}
           <Button type="submit">Log in</Button>
-          <p className="text-xs text-slate-500">
-            New here? <a className="underline" href={WEB_APP} target="_blank" rel="noreferrer">Create an account in the web app</a>.
+          <p className="text-xs text-muted">
+            New here? <a className="text-signal underline" href={WEB_APP} target="_blank" rel="noreferrer">Create an account in the web app</a>.
           </p>
         </form>
       )}
