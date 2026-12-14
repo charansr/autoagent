@@ -34,6 +34,7 @@ class EmbeddingRepository:
         query_embedding: list[float],
         limit: int = 5,
         min_similarity: float | None = None,
+        sources: tuple[str, ...] | None = None,
     ) -> list[EmbeddingChunk]:
         # Serialize the query vector the same way we serialise stored vectors:
         # a JSON array string cast to ::vector(1536) in SQL.
@@ -79,10 +80,11 @@ class EmbeddingRepository:
                 SELECT content, source, make, model, year_min, year_max, tags,
                        1 - (embedding <=> $1::vector(1536)) AS similarity
                 FROM   embeddings
-                WHERE  make      = $2
-                  AND  model     = $3
+                WHERE  lower(make)  = lower($2)
+                  AND  lower(model) = lower($3)
                   AND  year_min  <= $4
                   AND  year_max  >= $4
+                  AND  ($6::text[] IS NULL OR source = ANY($6))
                 ORDER  BY embedding <=> $1::vector(1536)
                 LIMIT  $5
                 """,
@@ -91,6 +93,7 @@ class EmbeddingRepository:
                 model,
                 year,
                 limit,
+                list(sources) if sources else None,
             )
 
         chunks = [

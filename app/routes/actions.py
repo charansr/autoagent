@@ -98,12 +98,12 @@ async def seller_draft(
     llm: LLMService = Depends(get_llm_service),
 ):
     listing = await _listing_or_404(listing_repo, listing_id)
-    comps = await comps_repo.get_comps(listing.make, listing.model, listing.year)
+    comp_set = await comps_repo.get_comp_set(listing.make, listing.model, listing.year)
     draft = await listing_actions.draft_seller_message(
         llm,
         listing,
         await scores_repo.get_by_listing_id(listing_id),
-        [float(c.price) for c in comps],
+        comp_set.prices,
         goal=body.goal if body else "",
         user_id=user_id,
     )

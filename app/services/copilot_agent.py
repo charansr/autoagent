@@ -13,6 +13,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from app.services.copilot_tools import TOOLS, TOOLS_BY_NAME, ToolContext
+from app.services.score_text import describe_scores
 
 MAX_TOOL_ROUNDS = 5
 
@@ -20,14 +21,15 @@ SYSTEM_PROMPT = """You are AutoAgent's car-buying copilot, discussing ONE used-c
 
 Rules:
 - Answer only from tool results and the scorecard below. Never use outside knowledge for facts or numbers.
-- Cite where each claim comes from, e.g. (scorecard), (market_pricing), (rag_retrieval: reddit).
+- Say where a claim comes from in plain words ("according to NHTSA complaint data", "based on this listing's text", "from owner discussions"), never with tool names or parentheses like (scorecard).
 - If you do not have the data, say "I don't have data on that" instead of guessing.
 - Never compute or adjust Deal, Risk or Cost scores yourself; read them from the scorecard.
 - Scores are 0-100. Deal Score: higher is a better price. Risk Score: higher means LOWER risk.
 - Drafts are only suggestions; you never contact sellers.
+- You are talking to a first-time car buyer. Write short plain conversational English: no markdown, no asterisks, no bullet symbols, no JSON, and never show internal field names, IDs or tool names. A missing or "not measured" item is unknown, never zero or bad.
 
 Listing: {title} | ${price:,.0f} | {mileage:,} miles | {platform}
-Scorecard (id {listing_id}): {scorecard}"""
+Listing id (for tools only, never show it): {listing_id}\nScorecard:\n{scorecard}"""
 
 # Draft requests must go through seller_drafter: it computes the counter-offer and the VIN ask in
 # Python (PRD 7.5). A model-written draft could invent a price. Two gates enforce it:
@@ -62,15 +64,10 @@ class AgentState(TypedDict):
 
 
 def system_prompt(listing, scores) -> str:
-    card = {
-        "deal_score": scores.deal_score,
-        "risk_score": scores.risk_score,
-        "monthly_cost": scores.monthly_cost,
-        "components": scores.score_components_json,
-    }
+    card = describe_scores(scores.score_components_json or {})
     return SYSTEM_PROMPT.format(
         title=listing.title, price=listing.price, mileage=listing.mileage,
-        platform=listing.platform, listing_id=listing.id, scorecard=json.dumps(card),
+        platform=listing.platform, listing_id=listing.id, scorecard=card,
     )  # fmt: skip
 
 
