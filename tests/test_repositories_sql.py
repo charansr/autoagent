@@ -92,3 +92,41 @@ async def test_user_and_usage_queries(pool):
     finally:
         await pool.execute("DELETE FROM llm_usage WHERE endpoint = 'test:sql'")
         await pool.execute("DELETE FROM users WHERE id = $1::uuid", uid)
+
+
+async def test_analyze_pipeline_runs_on_real_sql_and_rescores_in_place(pool):
+    """The whole scorecard pipeline with real repositories; only NHTSA, fuel and the LLM faked."""
+    from app.repositories.embedding_repository import EmbeddingRepository
+    from app.repositories.reliability_repository import ReliabilityRepository
+    from app.services.analysis import Analyzer, ListingPayload
+    from tests.test_analysis import LLM, NHTSA, Fuel
+
+    class ZeroVector(LLM):
+        async def embed(self, text, **kw):
+            return [0.01] * 1536
+
+    scores = ScoresRepository(pool)
+    analyzer = Analyzer(
+        ListingRepository(pool), MarketCompsRepository(pool), scores, NHTSA(), ZeroVector(),
+        EmbeddingRepository(pool, 0.6), ReliabilityRepository(pool), Fuel(),
+    )  # fmt: skip
+    payload = ListingPayload(
+        url=f"https://example.test/e2e/{uuid.uuid4()}", platform="craigslist", title="t",
+        price=9000, year=2015, make="ZzPipe", model="M", mileage=80_000, description="d",
+    )  # fmt: skip
+    first = await analyzer.analyze(payload)
+    try:
+        assert first.cached is False
+        assert (await analyzer.analyze(payload)).cached is True
+        await scores.update_explain_json(first.listing_id, {"narrative": "old"})
+        await pool.execute(
+            "UPDATE scores SET scored_at = now() - interval '2 days' WHERE listing_id = $1::uuid",
+            first.listing_id,
+        )
+        again = await analyzer.analyze(payload.model_copy(update={"price": 7000}))
+        assert again.cached is False and again.listing_id == first.listing_id
+        assert again.scores.explain_json is None  # it described the old numbers
+    finally:
+        await pool.execute("DELETE FROM market_comps WHERE make = 'ZzPipe'")
+        await pool.execute("DELETE FROM scores WHERE listing_id = $1::uuid", first.listing_id)
+        await pool.execute("DELETE FROM listings WHERE id = $1::uuid", first.listing_id)

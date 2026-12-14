@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
+from app.clients.fuel import FuelClient
 from app.clients.nhtsa import NHTSAClient
 from app.repositories.copilot_repository import CopilotRepository
 from app.repositories.embedding_repository import EmbeddingRepository
@@ -16,6 +17,7 @@ from app.repositories.saved_listings_repository import SavedListingsRepository
 from app.repositories.scores_repository import ScoresRepository
 from app.repositories.usage_repository import UsageRepository
 from app.repositories.user_repository import UserRepository
+from app.services.analysis import Analyzer
 from app.services.llm import LLMService
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,23 @@ def get_token_claims(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
         ) from None
+
+
+def get_fuel_client(request: Request) -> FuelClient:
+    return request.app.state.fuel
+
+
+def get_analyzer(
+    listings: ListingRepository = Depends(get_listing_repo),
+    comps: MarketCompsRepository = Depends(get_market_comps_repo),
+    scores: ScoresRepository = Depends(get_scores_repo),
+    nhtsa: NHTSAClient = Depends(get_nhtsa_client),
+    llm: LLMService = Depends(get_llm_service),
+    embeddings: EmbeddingRepository = Depends(get_embedding_repo),
+    reliability: ReliabilityRepository = Depends(get_reliability_repo),
+    fuel: FuelClient = Depends(get_fuel_client),
+) -> Analyzer:
+    return Analyzer(listings, comps, scores, nhtsa, llm, embeddings, reliability, fuel)
 
 
 def get_current_user_id(claims: dict = Depends(get_token_claims)) -> str:
