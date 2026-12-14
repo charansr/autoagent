@@ -1,17 +1,11 @@
 // Message contract between UI contexts (content script, popup) and the service worker.
 // The service worker is the only place that holds tokens or calls the API (PRD §10).
+import type { Transport } from "@autoagent/shared/client";
+import type { ApiRequest as Request, ApiResult, ChatEvent, ChatStart, Method } from "@autoagent/shared/types";
 
-export type ApiResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; status: number; error: string; resetAt?: string; signedOut?: boolean };
+export type { ApiResult, ChatEvent, ChatStart };
 
-export interface ApiRequest {
-  type: "api";
-  method: "GET" | "POST" | "PUT" | "DELETE";
-  /** Must start with /api/v1/ — the worker refuses anything else. */
-  path: string;
-  body?: unknown;
-}
+export type ApiRequest = Request & { type: "api" };
 
 export type AuthRequest =
   | { type: "login"; email: string; password: string }
@@ -26,25 +20,25 @@ export interface AuthState {
 export type WorkerRequest = ApiRequest | AuthRequest;
 
 export const CHAT_PORT = "chat";
-export interface ChatStart {
-  listingId: string;
-  message: string;
-  sessionId?: string;
-}
-
-/** Events relayed over the chat port; mirrors the backend's SSE events plus a client-side failure. */
-export type ChatEvent =
-  | { event: "token"; data: { text: string } }
-  | { event: "tool_start"; data: { name: string; args?: unknown } }
-  | { event: "tool_end"; data: { name: string; ok: boolean } }
-  | { event: "done"; data: { turn_id: string; session_id: string } }
-  | { event: "error"; data: { message: string } }
-  | { event: "http_error"; data: { status: number; error: string; resetAt?: string; signedOut?: boolean } };
 
 export function send<T>(msg: WorkerRequest): Promise<T> {
   return chrome.runtime.sendMessage(msg);
 }
 
-export function api<T>(method: ApiRequest["method"], path: string, body?: unknown): Promise<ApiResult<T>> {
+export function api<T>(method: Method, path: string, body?: unknown): Promise<ApiResult<T>> {
   return send<ApiResult<T>>({ type: "api", method, path, body });
 }
+
+/** The sidebar's transport: requests are messages to the worker, chat is a long-lived port. */
+export const workerTransport: Transport = {
+  call: api,
+  chat(start: ChatStart, emit: (e: ChatEvent) => void) {
+    const port = chrome.runtime.connect({ name: CHAT_PORT });
+    port.onMessage.addListener((e: ChatEvent) => {
+      emit(e);
+      if (e.event === "done" || e.event === "error" || e.event === "http_error") port.disconnect();
+    });
+    port.postMessage(start);
+    return () => port.disconnect();
+  },
+};

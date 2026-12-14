@@ -17,3 +17,9 @@ extension/.env.e2e
 extension/dist-e2e/
 extension/dist-live/
 extension/test-results/
+.dev-auth-key.pem
+web/.env
+web/.env.*
+!web/.env.example
+web/dist/
+web/test-results/

@@ -1,8 +1,19 @@
 # PROGRESS
 
-Status: Phases 0–3 (+ hardening) merged to `main`. Phase 4 (extension) built on branch `phase-4-extension`, awaiting Charan's manual test (Checkpoint 4).
+Status: Phases 0–5 merged to `main`. Phase 6 in progress.
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
+
+## Phase 5 — Web app (done)
+
+- **Built without check-ins.** Charan asked (2026-12-14) for the rest of the plan to be built in one pass, so 🛑 checkpoints after Phase 4 are recorded here instead of waited on. Phase 4 merged to `main` without the manual Chrome test (still worth doing).
+- **Supabase project is gone.** Its hostname no longer resolves (free projects pause, then are removed). Added a local stack instead: `make local-up` (Postgres+pgvector and Redis in Docker, a small `auth` schema shim so RLS migrations apply), `scripts/dev_auth.py` (ES256 tokens + JWKS, dev only), `scripts/dev_openai.py` (stub OpenAI for tests), `scripts/seed_demo.py`. Why: the whole system can be run and tested with no cloud accounts.
+- **Shared package** (`packages/shared`, npm workspaces): auth, API client, SSE, copilot state and every scorecard component, behind a `Transport` interface (extension: via its service worker; web: fetch). Why: one UI, two surfaces.
+- **Design:** the scorecard is a used-car window sticker (banded gauges, itemised monthly cost); Overpass (highway-sign lineage), title-document navy, interstate blue.
+- **Web app** (`web/`): sign-up/sign-in, onboarding, saved cars (sort, list/grid, pick two), listing detail with explain/copilot/draft, comparison table, settings, landing page. Zustand holds the session; a `useLoad` hook handles the rest.
+- **API additions:** `PUT /auth/me`, `listings.url` (migration 0007), `saved` flag. Onboarding now takes the email from the JWT (before, a client could claim someone else's address).
+- **Bugs found by the new tests:** `get_comp_set` failed in Postgres (`$3 - $4` untyped), so every new analysis returned 500 since the recalibration; onboarding redirected to itself. Both fixed, with `tests/test_repositories_sql.py` and `web/e2e/`.
+- **Tests:** 157 pytest, 9 DB integration, 67 extension vitest, 21 web vitest, 12 extension e2e, 3 full-stack web e2e.
 
 ## Phase 4 — Browser extension (built; Checkpoint 4 = Charan's manual test)
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { createApi } from "../src/background/api";
-import { createAuth, type Session } from "../src/background/auth";
-import { parseSse } from "../src/background/sse";
+import { createApi } from "@autoagent/shared/http";
+import { createAuth, type Session } from "@autoagent/shared/auth";
+import { parseSse } from "@autoagent/shared/sse";
 import type { ChatEvent } from "../src/messaging";
 
 const json = (body: unknown, status = 200) =>

@@ -1,0 +1,13 @@
+{
+  "name": "@autoagent/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./tailwind-preset": "./tailwind-preset.js",
+    "./*": "./src/*.ts",
+    "./ui/*": "./src/ui/*.tsx"
+  },
+  "peerDependencies": { "react": "18.3.1" },
+  "dependencies": { "@fontsource-variable/overpass": "5.3.1" }
+}
