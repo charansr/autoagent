@@ -7,6 +7,7 @@ import { Compare } from "./features/compare/Compare";
 import { Dashboard } from "./features/dashboard/Dashboard";
 import { Landing } from "./features/landing/Landing";
 import { ListingPage } from "./features/listing/ListingPage";
+import { Searches } from "./features/searches/Searches";
 import { Settings } from "./features/settings/Settings";
 import { Shell } from "./features/Shell";
 import { useSession, webTransport } from "./lib/session";
@@ -55,6 +56,7 @@ export function App() {
         <Route path="/cars" element={page(<Dashboard />)} />
         <Route path="/cars/:id" element={page(<ListingPage />)} />
         <Route path="/compare" element={page(<Compare />)} />
+        <Route path="/searches" element={page(<Searches />)} />
         <Route path="/settings" element={page(<Settings />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

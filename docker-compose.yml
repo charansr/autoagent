@@ -1,5 +1,39 @@
 # Local stack: Postgres with pgvector (stands in for Supabase) and Redis (Celery broker, quotas).
+# `docker compose up -d` starts just those two. `--profile app` also runs the API, the Celery
+# worker and beat, and Flower (http://localhost:55550) from the production image.
+x-app: &app
+  build: .
+  profiles: [app]
+  environment:
+    DATABASE_URL: postgresql://postgres:postgres@postgres:5432/autoagent
+    REDIS_URL: redis://redis:6379/0
+    # `make local-auth` on the host
+    SUPABASE_URL: ${SUPABASE_URL_DOCKER:-http://host.docker.internal:54330}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:?set OPENAI_API_KEY}
+    OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    APIFY_TOKEN: ${APIFY_TOKEN:-}
+    APIFY_BASE_URL: ${APIFY_BASE_URL:-https://api.apify.com}
+    EIA_API_KEY: ${EIA_API_KEY:-}
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
 services:
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+  worker:
+    <<: *app
+    command: celery -A app.worker worker -Q scrape,score,notify --concurrency=2 --loglevel=info
+  beat:
+    <<: *app
+    # Exactly one beat, or every schedule fires twice.
+    command: celery -A app.worker beat --schedule=/tmp/celerybeat-schedule --loglevel=info
+  flower:
+    <<: *app
+    command: celery -A app.worker flower --port=5555
+    ports: ["127.0.0.1:55550:5555"] # no auth, so this machine only
   postgres:
     image: pgvector/pgvector:pg16
     environment:

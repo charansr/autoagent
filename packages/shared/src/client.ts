@@ -40,6 +40,11 @@ export function createClient({ call }: Pick<Transport, "call">) {
     unsave: (id: string) => call<null>("DELETE", `/api/v1/listings/${id}/save`),
     draft: (id: string) => call<Schemas["SellerDraft"]>("POST", `/api/v1/seller-draft/${id}`, {}),
     compare: (ids: string[]) => call<Schemas["CompareResponse"]>("POST", "/api/v1/compare", { listing_ids: ids }),
+    searches: () => call<Schemas["PreferenceList"]>("GET", "/api/v1/preferences"),
+    addSearch: (s: Schemas["PreferenceCreate"]) => call<Schemas["PreferenceResponse"]>("POST", "/api/v1/preferences", s),
+    deleteSearch: (id: string) => call<null>("DELETE", `/api/v1/preferences/${id}`),
+    alerts: () => call<Schemas["AlertList"]>("GET", "/api/v1/alerts"),
+    openAlert: (id: string) => call<null>("POST", `/api/v1/alerts/${id}/opened`),
     feedback: (turnId: string, rating: 1 | -1) =>
       call<null>("POST", "/api/v1/feedback", { copilot_turn_id: turnId, rating }),
   };

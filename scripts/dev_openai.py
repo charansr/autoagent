@@ -1,12 +1,12 @@
-"""A stand-in for the OpenAI API so end-to-end tests exercise the real backend for free and
-deterministically. The official SDK honours OPENAI_BASE_URL, so no application code knows.
-TEST ONLY.
+"""A stand-in for the paid APIs (OpenAI and Apify) so end-to-end tests exercise the real backend
+for free and deterministically. TEST ONLY.
 
-    OPENAI_BASE_URL=http://localhost:54331/v1
+    OPENAI_BASE_URL=http://localhost:54331/v1  APIFY_BASE_URL=http://localhost:54331
 """
 
 import json
 import os
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("DEV_OPENAI_PORT", "54331"))
@@ -42,8 +42,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.reply({"ok": True})
 
+    def scrape(self) -> None:
+        """One new Honda Civic per run (a fresh URL, so it raises a fresh alert)."""
+        item = {
+            "title": "2016 Honda Civic EX, clean title", "price": "9100", "year": "2016",
+            "make": "Honda", "model": "Civic", "mileage": "71000", "description": "One owner.",
+            "url": f"https://sfbay.craigslist.org/stub/{time.time_ns()}.html",
+        }  # fmt: skip
+        self.reply([item])
+
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
+        if "/run-sync-get-dataset-items" in self.path:
+            return self.scrape()
         model = body.get("model", "stub")
         if self.path.endswith("/embeddings"):
             texts = body["input"] if isinstance(body["input"], list) else [body["input"]]
