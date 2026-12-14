@@ -18,6 +18,7 @@ from app.routes.chat import router as chat_router
 from app.routes.chat import with_heartbeat
 from app.services.copilot_agent import MAX_TOOL_ROUNDS, run_copilot, wants_draft
 from app.services.copilot_tools import ToolContext
+from app.services.counters import MemoryCounters
 from app.services.listing_actions import plan_draft
 from app.services.llm import LLMService
 from tests.test_gateway import FakeUsage, make_settings
@@ -295,6 +296,7 @@ def client(llm=None, copilot=None, saved=None, feedback=None):
     app = FastAPI()
     app.state.usage = FakeUsage()
     app.state.settings = make_settings()
+    app.state.counters = MemoryCounters()
     app.include_router(chat_router)
     app.include_router(actions_router)
     o = app.dependency_overrides
