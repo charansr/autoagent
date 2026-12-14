@@ -11,6 +11,7 @@ from app import worker
 from app.clients.apify import ApifyClient
 from app.repositories.preferences_repository import Preference
 from app.services.proactive import matches, normalize, plan_searches, search_url
+from tests.test_gateway import make_settings
 
 
 def pref(**over):
@@ -214,3 +215,15 @@ def test_without_an_apify_token_the_beat_tick_does_nothing(ctx):
     ctx.apify = None
     worker.scrape_listings.delay()
     assert ctx.alerts.rows == {}
+
+
+async def test_the_worker_context_can_be_built(monkeypatch):
+    # The eager tests replace the context, so nothing else would notice a wrong setting name.
+    async def create_pool(**kw):
+        assert kw["min_size"] <= kw["max_size"]
+        return object()
+
+    monkeypatch.setattr(worker.asyncpg, "create_pool", create_pool)
+    ctx = await worker.build_context(make_settings(APIFY_TOKEN="t"))
+    assert ctx.apify is not None and ctx.analyzer.embeddings is not None
+    assert (await worker.build_context(make_settings())).apify is None
