@@ -1,7 +1,7 @@
 PY := .venv/bin
 OPENAPI_TS := openapi-typescript@7.13.0
 
-.PHONY: local-up local-api local-auth dev test eval migrate gen-types lint check build-ext build-web e2e e2e-live verify
+.PHONY: local-up local-api local-auth dev test eval migrate gen-types lint check build-ext build-web e2e-web test-db e2e e2e-live verify
 
 dev:
 	$(PY)/uvicorn app.main:app --reload
@@ -56,10 +56,18 @@ build-web:
 e2e:
 	cd extension && npm run e2e
 
+# Web app + real API + real Postgres (make local-up first); Auth and OpenAI are stand-ins.
+e2e-web:
+	cd web && npm run e2e
+
+# Every repository query against a real Postgres. Free.
+test-db:
+	$(LOCAL_ENV) $(PY)/pytest -m integration tests/test_repositories_sql.py tests/test_copilot_repos.py tests/test_reliability_repo.py tests/test_market_comps_repo.py
+
 # Real extension against the real local API (`make dev`) and live sites. Spends a few cents of OpenAI.
 e2e-live:
 	cd extension && npm run e2e:live
 
-# Run before saying "done" on anything that touches the API or the extension: unit tests,
-# lint, types, then the real extension in a real browser (hermetic, then live on a fresh listing).
-verify: check e2e e2e-live
+# Run before saying "done": unit tests, lint, types, real SQL, then both UIs in a real browser.
+# `make e2e-live` additionally needs a live Supabase project and spends a few cents.
+verify: check test-db e2e e2e-web
