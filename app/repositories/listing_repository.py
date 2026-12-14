@@ -71,7 +71,10 @@ class ListingRepository:
                 INSERT INTO listings
                     (url_hash, platform, title, price, year, make, model, mileage, description, url)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-                ON CONFLICT (url_hash) DO UPDATE SET scraped_at = now(), url = EXCLUDED.url
+                ON CONFLICT (url_hash) DO UPDATE SET
+                    scraped_at = now(), url = EXCLUDED.url, title = EXCLUDED.title,
+                    price = EXCLUDED.price, mileage = EXCLUDED.mileage,
+                    description = EXCLUDED.description
                 RETURNING *
                 """,
                 url_hash,

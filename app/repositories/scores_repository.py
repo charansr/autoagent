@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass
+from datetime import datetime
 
 import asyncpg
 
@@ -13,10 +14,33 @@ class ScoreRecord:
     monthly_cost: float | None
     score_components_json: dict | None
     explain_json: dict | None = None
+    scored_at: datetime | None = None
 
     def __post_init__(self):
         self.id = str(self.id)
         self.listing_id = str(self.listing_id)
+
+
+COLUMNS = (
+    "id, listing_id, deal_score, risk_score, monthly_cost, "
+    "score_components_json, explain_json, scored_at"
+)
+
+
+def _record(row) -> ScoreRecord:
+    number = lambda v: float(v) if v is not None else None  # noqa: E731
+    return ScoreRecord(
+        id=row["id"],
+        listing_id=row["listing_id"],
+        deal_score=number(row["deal_score"]),
+        risk_score=number(row["risk_score"]),
+        monthly_cost=number(row["monthly_cost"]),
+        score_components_json=json.loads(row["score_components_json"])
+        if row["score_components_json"]
+        else None,
+        explain_json=json.loads(row["explain_json"]) if row["explain_json"] else None,
+        scored_at=row["scored_at"],
+    )
 
 
 class ScoresRepository:
@@ -31,13 +55,21 @@ class ScoresRepository:
         monthly_cost: float | None,
         score_components_json: dict,
     ) -> ScoreRecord:
+        """Insert, or replace a stale scorecard (its explanation described the old numbers)."""
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                """
+                f"""
                 INSERT INTO scores
                     (listing_id, deal_score, risk_score, monthly_cost, score_components_json)
                 VALUES ($1, $2, $3, $4, $5)
-                RETURNING id, listing_id, deal_score, risk_score, monthly_cost, score_components_json
+                ON CONFLICT (listing_id) DO UPDATE SET
+                    deal_score = EXCLUDED.deal_score,
+                    risk_score = EXCLUDED.risk_score,
+                    monthly_cost = EXCLUDED.monthly_cost,
+                    score_components_json = EXCLUDED.score_components_json,
+                    explain_json = NULL,
+                    scored_at = now()
+                RETURNING {COLUMNS}
                 """,
                 listing_id,
                 deal_score,
@@ -45,16 +77,7 @@ class ScoresRepository:
                 monthly_cost,
                 json.dumps(score_components_json),
             )
-        return ScoreRecord(
-            id=str(row["id"]),
-            listing_id=str(row["listing_id"]),
-            deal_score=float(row["deal_score"]) if row["deal_score"] is not None else None,
-            risk_score=float(row["risk_score"]) if row["risk_score"] is not None else None,
-            monthly_cost=float(row["monthly_cost"]) if row["monthly_cost"] is not None else None,
-            score_components_json=json.loads(row["score_components_json"])
-            if row["score_components_json"]
-            else None,
-        )
+        return _record(row)
 
     async def update_explain_json(self, listing_id: str, explain_json: dict) -> None:
         async with self._pool.acquire() as conn:
@@ -67,24 +90,6 @@ class ScoresRepository:
     async def get_by_listing_id(self, listing_id: str) -> ScoreRecord | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                """
-                SELECT id, listing_id, deal_score, risk_score, monthly_cost,
-                       score_components_json, explain_json
-                FROM scores
-                WHERE listing_id = $1
-                """,
-                listing_id,
+                f"SELECT {COLUMNS} FROM scores WHERE listing_id = $1", listing_id
             )
-        if row is None:
-            return None
-        return ScoreRecord(
-            id=str(row["id"]),
-            listing_id=str(row["listing_id"]),
-            deal_score=float(row["deal_score"]) if row["deal_score"] is not None else None,
-            risk_score=float(row["risk_score"]) if row["risk_score"] is not None else None,
-            monthly_cost=float(row["monthly_cost"]) if row["monthly_cost"] is not None else None,
-            score_components_json=json.loads(row["score_components_json"])
-            if row["score_components_json"]
-            else None,
-            explain_json=json.loads(row["explain_json"]) if row["explain_json"] else None,
-        )
+        return _record(row) if row else None

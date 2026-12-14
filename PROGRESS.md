@@ -1,8 +1,19 @@
 # PROGRESS
 
-Status: Phases 0–5 merged to `main`. Phase 6 in progress.
+Status: Phases 0–6 merged to `main`. Phase 7 in progress.
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
+
+## Phase 6 — Redis, Celery, proactive search (done, not run against live Apify or SMTP)
+
+- **One scoring pipeline** (`app/services/analysis.py`) used by the API and the worker, so both score a car identically.
+- **Redis:** `daily_spend:{date}` counter in front of the `llm_usage` SUM (Postgres stays the record, and is the fallback); per-user daily quotas of 20 analyses, 10 comparisons, 20 seller drafts. Without `REDIS_URL` counters live in memory. Quotas fail open, the budget breaker does not.
+- **Proactive search:** Beat every 2h -> one Apify scrape per (car, area) shared between users -> normalise (drop anything not clearly that car) -> score -> match -> `alerts` (unique per user and car) -> SMTP email, plus a banner on the dashboard. Queues `scrape`, `score`, `notify`; retries with backoff; `failed_jobs` dead-letter table. Migration 0008.
+- **Data upgrades:** state gas price from EIA (7-day cache, needs a free key), MPG from fueleconomy.gov with the old table as fallback (the site was down for maintenance while building; its response shape is tested with a mock only).
+- **Mid-phase gate (Apify actors), decided without a check-in:** `fmchisti/craigslist-vehicles-scraper` and `fmchisti/cars-com-scraper`, both about $2.50 per 1,000 results and both returning the same item shape. Swappable by env. **Cost:** 10 items a run is about $0.025, so one search on both sites every 2h is about $0.60 a day, which would use a free plan's $5 credit in about 8 days. Raise `SCRAPE_INTERVAL_HOURS` before leaving it on.
+- **Choices that differ from the PRD:** plain SMTP, not the SendGrid SDK (SendGrid ended its free plan; Resend's 100/day works over SMTP); one make and model per saved search, 5 searches per user; chat stays at 30/hour and 150/day (the earlier decision), not 30/day; no `notify_inapp` column (alerts always show in the app).
+- **Bugs found by testing:** cached scores never expired; a listing whose scoring crashed returned no scores forever; an NHTSA outage counted as zero complaints (now excludes the sub-score, which changes a risk score only when NHTSA is down); `email-validator` missing from requirements (a clean install could not start); the worker could not build its connections.
+- **Verified:** real Celery worker (solo locally, prefork in Docker) from a saved search to an alert on the dashboard. **Not verified:** live Apify actors and their field names, the Cars.com search URL format, real email delivery.
 
 ## Phase 5 — Web app (done)
 

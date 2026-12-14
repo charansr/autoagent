@@ -5,18 +5,23 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
+from app.clients.fuel import FuelClient
 from app.clients.nhtsa import NHTSAClient
+from app.repositories.alerts_repository import AlertsRepository
 from app.repositories.copilot_repository import CopilotRepository
 from app.repositories.embedding_repository import EmbeddingRepository
 from app.repositories.feedback_repository import FeedbackRepository
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.preferences_repository import PreferencesRepository
 from app.repositories.reliability_repository import ReliabilityRepository
 from app.repositories.saved_listings_repository import SavedListingsRepository
 from app.repositories.scores_repository import ScoresRepository
 from app.repositories.usage_repository import UsageRepository
 from app.repositories.user_repository import UserRepository
+from app.services.analysis import Analyzer
 from app.services.llm import LLMService
+from app.services.quotas import consume
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +68,14 @@ def get_feedback_repo(request: Request) -> FeedbackRepository:
     return FeedbackRepository(request.app.state.pool)
 
 
+def get_preferences_repo(request: Request) -> PreferencesRepository:
+    return PreferencesRepository(request.app.state.pool)
+
+
+def get_alerts_repo(request: Request) -> AlertsRepository:
+    return AlertsRepository(request.app.state.pool)
+
+
 def get_saved_repo(request: Request) -> SavedListingsRepository:
     return SavedListingsRepository(request.app.state.pool)
 
@@ -82,6 +95,23 @@ def get_token_claims(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
         ) from None
+
+
+def get_fuel_client(request: Request) -> FuelClient:
+    return request.app.state.fuel
+
+
+def get_analyzer(
+    listings: ListingRepository = Depends(get_listing_repo),
+    comps: MarketCompsRepository = Depends(get_market_comps_repo),
+    scores: ScoresRepository = Depends(get_scores_repo),
+    nhtsa: NHTSAClient = Depends(get_nhtsa_client),
+    llm: LLMService = Depends(get_llm_service),
+    embeddings: EmbeddingRepository = Depends(get_embedding_repo),
+    reliability: ReliabilityRepository = Depends(get_reliability_repo),
+    fuel: FuelClient = Depends(get_fuel_client),
+) -> Analyzer:
+    return Analyzer(listings, comps, scores, nhtsa, llm, embeddings, reliability, fuel)
 
 
 def get_current_user_id(claims: dict = Depends(get_token_claims)) -> str:
@@ -112,6 +142,18 @@ async def require_llm_budget(request: Request) -> None:
         )
     if spent >= 0.8 * budget:
         logger.warning("LLM spend $%.2f is over 80%% of the $%.2f daily budget", spent, budget)
+
+
+async def use_quota(request: Request, kind: str, user_id: str) -> None:
+    limit = getattr(request.app.state.settings, f"QUOTA_{kind.upper()}_PER_DAY")
+    await consume(request.app.state.counters, kind, user_id, limit, _utcnow())
+
+
+def require_quota(kind: str):
+    async def dependency(request: Request, user_id: str = Depends(get_current_user_id)) -> None:
+        await use_quota(request, kind, user_id)
+
+    return dependency
 
 
 async def require_chat_quota(

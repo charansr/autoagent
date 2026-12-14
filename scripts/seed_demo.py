@@ -32,7 +32,7 @@ async def main() -> None:
         raise SystemExit("seed_demo only writes to a local database")
     pool = await asyncpg.create_pool(settings.DATABASE_URL, min_size=1, max_size=2)
     user_id = str(uuid.uuid5(uuid.NAMESPACE_URL, EMAIL))  # the id dev_auth issues for this email
-    for table in ("feedback", "copilot_turns", "saved_listings"):
+    for table in ("feedback", "copilot_turns", "saved_listings", "alerts", "user_preferences"):
         await pool.execute(f"DELETE FROM {table} WHERE user_id = $1::uuid", user_id)
     await pool.execute(
         "INSERT INTO users (id, email, zip_code, age_bracket, monthly_mileage_est) "
