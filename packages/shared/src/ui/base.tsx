@@ -1,32 +1,34 @@
-import type { ReactNode } from "react";
-import { resetTime, type Failure } from "./client";
-import type { Band } from "./scoreBand";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { Failure } from "../client";
+import { resetTime } from "../format";
 
-export const BAND_CLASS: Record<Band, string> = {
-  green: "bg-green-100 text-green-800 ring-green-300",
-  yellow: "bg-yellow-100 text-yellow-800 ring-yellow-300",
-  orange: "bg-orange-100 text-orange-800 ring-orange-300",
-  red: "bg-red-100 text-red-800 ring-red-300",
+const VARIANT = {
+  primary: "bg-signal text-white hover:bg-signal-dark",
+  secondary: "bg-paper text-ink ring-1 ring-inset ring-line hover:ring-ink",
+  quiet: "text-signal hover:bg-signal-soft",
 };
 
-export function Skeleton() {
-  return (
-    <div aria-label="Loading scores" className="animate-pulse space-y-3">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="h-16 rounded-lg bg-slate-200" />
-      ))}
-    </div>
-  );
+export const buttonClass = (variant: keyof typeof VARIANT = "primary") =>
+  `inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-bold transition active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal disabled:pointer-events-none disabled:opacity-50 ${VARIANT[variant]}`;
+
+export function Button({
+  variant,
+  className = "",
+  ...p
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANT; children: ReactNode }) {
+  return <button {...p} className={`${buttonClass(variant)} ${className}`} />;
 }
 
-export function Button({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode }) {
+export const inputClass =
+  "w-full rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-signal focus:outline-none focus:ring-2 focus:ring-signal/30";
+
+export function Skeleton({ label = "Loading scores" }: { label?: string }) {
   return (
-    <button
-      {...p}
-      className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-    >
-      {children}
-    </button>
+    <div role="status" aria-label={label} className="animate-pulse space-y-3 motion-reduce:animate-none">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="h-20 rounded bg-line/60" />
+      ))}
+    </div>
   );
 }
 
@@ -46,9 +48,13 @@ const COPY: Record<Failure["kind"], (f: Failure) => string> = {
 
 export function ErrorState({ failure, onRetry }: { failure: Failure; onRetry?: () => void }) {
   return (
-    <div role="alert" className="space-y-2 rounded-lg bg-slate-100 p-3 text-sm text-slate-700">
+    <div role="alert" className="space-y-2 rounded border border-bad/30 bg-bad-soft p-3 text-sm text-ink">
       <p>{COPY[failure.kind](failure)}</p>
-      {onRetry && failure.kind !== "signed_out" && failure.kind !== "rate_limited" && <Button onClick={onRetry}>Retry</Button>}
+      {onRetry && failure.kind !== "signed_out" && failure.kind !== "rate_limited" && (
+        <Button variant="secondary" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
     </div>
   );
 }

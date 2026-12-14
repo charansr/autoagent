@@ -1,6 +1,7 @@
 import { CHAT_PORT, type ChatStart, type WorkerRequest } from "../messaging";
-import { createApi } from "./api";
-import { chromeSessionStore, createAuth } from "./auth";
+import { createAuth } from "@autoagent/shared/auth";
+import { createApi } from "@autoagent/shared/http";
+import { chromeSessionStore } from "./store";
 
 const auth = createAuth({
   fetch: (...a) => fetch(...a),
