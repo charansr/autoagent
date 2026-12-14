@@ -67,22 +67,25 @@ def get_saved_repo(request: Request) -> SavedListingsRepository:
     return SavedListingsRepository(request.app.state.pool)
 
 
-def get_current_user_id(
+def get_token_claims(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer()),
-) -> str:
+) -> dict:
     try:
-        payload = jwt.decode(
+        return jwt.decode(
             credentials.credentials,
             request.app.state.jwks,
             algorithms=["ES256"],
             audience="authenticated",
         )
-        return payload["sub"]
     except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
         ) from None
+
+
+def get_current_user_id(claims: dict = Depends(get_token_claims)) -> str:
+    return claims["sub"]
 
 
 def get_usage_repo(request: Request) -> UsageRepository:
