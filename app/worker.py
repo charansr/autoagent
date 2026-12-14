@@ -60,7 +60,7 @@ celery.conf.update(
 
 
 async def build_context(settings: Settings) -> SimpleNamespace:
-    pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL, max_size=4)
+    pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL, min_size=1, max_size=4)
     usage = Budget(UsageRepository(pool), make_counters(settings.REDIS_URL))
     analyzer = Analyzer(
         listings=ListingRepository(pool),
@@ -68,7 +68,7 @@ async def build_context(settings: Settings) -> SimpleNamespace:
         scores=ScoresRepository(pool),
         nhtsa=NHTSAClient(),
         llm=LLMService(settings, usage),
-        embeddings=EmbeddingRepository(pool, settings.RAG_SIMILARITY_THRESHOLD),
+        embeddings=EmbeddingRepository(pool, settings.SIMILARITY_THRESHOLD),
         reliability=ReliabilityRepository(pool),
         fuel=FuelClient(settings.EIA_API_KEY),
     )
@@ -79,6 +79,7 @@ async def build_context(settings: Settings) -> SimpleNamespace:
             {"craigslist": settings.APIFY_CRAIGSLIST_ACTOR, "cars_com": settings.APIFY_CARS_ACTOR},
             settings.SCRAPE_MAX_ITEMS,
             settings.APIFY_MAX_CHARGE_USD,
+            base_url=settings.APIFY_BASE_URL,
         )
     return SimpleNamespace(
         settings=settings,
@@ -118,7 +119,11 @@ def run(job):
 
 class DeadLetterTask(Task):
     def on_failure(self, exc, task_id, args, kwargs, einfo):
-        run(lambda ctx: ctx.failed.record(self.name, list(args), f"{type(exc).__name__}: {exc}"))
+        error = f"{type(exc).__name__}: {exc}"
+        try:
+            run(lambda ctx: ctx.failed.record(self.name, list(args), error))
+        except Exception:  # the database itself may be what failed
+            logger.exception("could not record failed task %s (%s)", self.name, error)
 
 
 def task(max_retries: int):
