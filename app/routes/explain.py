@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel
 
 from app.dependencies import (
     get_current_user_id,
@@ -8,11 +9,21 @@ from app.dependencies import (
 )
 from app.repositories.scores_repository import ScoresRepository
 from app.services.llm import LLMService
+from app.services.score_text import EXPLAIN_VERSION
 
 router = APIRouter()
 
 
-@router.post("/api/v1/listings/{listing_id}/explain", dependencies=[Depends(require_llm_budget)])
+class ExplainResponse(BaseModel):
+    cached: bool
+    explanation: dict  # {"narrative": "<three short paragraphs>"}
+
+
+@router.post(
+    "/api/v1/listings/{listing_id}/explain",
+    response_model=ExplainResponse,
+    dependencies=[Depends(require_llm_budget)],
+)
 async def explain_listing(
     request: Request,
     listing_id: str,
@@ -37,7 +48,8 @@ async def explain_listing(
     # This is the same DB-as-cache pattern as /analyze, but for LLM output
     # specifically. A narrative explanation never changes for a given set of
     # scores, so there's no reason to regenerate it.
-    if score_record.explain_json is not None:
+    # Older explanations (prompt v1: raw field names, zeros for missing data) are regenerated.
+    if (score_record.explain_json or {}).get("v") == EXPLAIN_VERSION:
         return {"cached": True, "explanation": score_record.explain_json}
 
     # --- Generate explanation ---

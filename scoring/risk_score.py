@@ -21,7 +21,7 @@ def risk_score(
     open_recall_count: int,
     closed_recall_count: int,
     complaint_count: int,
-    ymm_avg_complaint_count: float,
+    ymm_avg_complaint_count: float | None,  # None = no baseline: complaint sub-score excluded
     # LLM extraction
     owner_count: int | None,
     owner_count_confidence: float,
@@ -51,10 +51,13 @@ def risk_score(
     # -----------------------------------------------------------------------
     # Sub-score 2: NHTSA Complaint Score (weight 0.20)
     #
-    # Normalised against the YMM average complaint count.
-    # Why normalise? A Toyota Camry has thousands of NHTSA complaints purely
-    # because millions were sold. A Pontiac Aztek has few because few exist.
-    # Raw complaint count penalises popular models unfairly.
+    # Normalised against the SAME model's neighbouring model years (see
+    # app/services/complaints.py), not against other models.
+    # Why? A Toyota Camry has hundreds of NHTSA complaints purely because
+    # millions were sold; a rare car has few because few exist. Comparing a
+    # car with its own siblings cancels popularity (and age) out, so the score
+    # answers "is this model year unusually bad for what this model normally
+    # sees?" instead of punishing popular models.
     #
     # complaint_ratio = complaint_count / max(ymm_avg, 1)
     #   ratio = 1.0 → at average → sub = 50
@@ -66,7 +69,7 @@ def risk_score(
     # -----------------------------------------------------------------------
     excluded = []
 
-    if ymm_avg_complaint_count == 0 and complaint_count == 0:
+    if ymm_avg_complaint_count is None or (ymm_avg_complaint_count == 0 and complaint_count == 0):
         complaint_sub = None
         excluded.append("complaint")
     else:

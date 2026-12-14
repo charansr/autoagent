@@ -2,6 +2,9 @@ import asyncpg
 
 from scoring.reliability import ReliabilitySignals
 
+# v2: signals no longer come from NHTSA-complaint-only text (all negative by construction).
+# Bumping this retires every older cached row without deleting anything.
+SIGNALS_VERSION = 2
 TTL_DAYS = 30  # corpus gets re-embedded now and then; don't serve signals forever
 
 
@@ -19,7 +22,7 @@ class ReliabilityRepository:
                 WHERE make = $1 AND model = $2 AND year = $3
                   AND created_at > now() - make_interval(days => $4)
                 """,
-                make.lower(),
+                f"{make.lower()}#v{SIGNALS_VERSION}",
                 model.lower(),
                 year,
                 TTL_DAYS,
@@ -35,7 +38,7 @@ class ReliabilityRepository:
                 ON CONFLICT (make, model, year)
                 DO UPDATE SET signals = EXCLUDED.signals, created_at = now()
                 """,
-                make.lower(),
+                f"{make.lower()}#v{SIGNALS_VERSION}",
                 model.lower(),
                 year,
                 signals.model_dump_json(),

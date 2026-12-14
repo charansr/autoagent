@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from app.dependencies import get_current_user_id, get_listing_repo, get_scores_repo
 from app.repositories.listing_repository import ListingRepository
 from app.repositories.scores_repository import ScoresRepository
+from app.services.score_text import EXPLAIN_VERSION
 
 router = APIRouter()
 
@@ -49,5 +50,7 @@ async def get_listing(
         if s
         else None,
         score_components=s.score_components_json if s else None,
-        explanation=s.explain_json if s else None,
+        explanation=s.explain_json
+        if s and (s.explain_json or {}).get("v") == EXPLAIN_VERSION
+        else None,
     )
