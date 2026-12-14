@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     DAILY_LLM_BUDGET_USD: float = 5.0
     # Free key from eia.gov/opendata; without it fuel cost uses a national estimate.
     EIA_API_KEY: str | None = None
+    # Redis holds quotas, the spend counter and the Celery queues. Without it (local dev) the
+    # API keeps counters in memory and there is no background worker.
+    REDIS_URL: str | None = None
+    # Per-user daily quotas (PRD §12.2). Chat has its own hourly and daily caps below.
+    QUOTA_ANALYSES_PER_DAY: int = 20
+    QUOTA_COMPARISONS_PER_DAY: int = 10
+    QUOTA_DRAFTS_PER_DAY: int = 20
     # Browsers enforce CORS on the web app. The extension's service worker is exempt via
     # host_permissions, so only web origins (dev + prod Vercel URL) belong here.
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]

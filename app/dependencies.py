@@ -19,6 +19,7 @@ from app.repositories.usage_repository import UsageRepository
 from app.repositories.user_repository import UserRepository
 from app.services.analysis import Analyzer
 from app.services.llm import LLMService
+from app.services.quotas import consume
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +132,18 @@ async def require_llm_budget(request: Request) -> None:
         )
     if spent >= 0.8 * budget:
         logger.warning("LLM spend $%.2f is over 80%% of the $%.2f daily budget", spent, budget)
+
+
+async def use_quota(request: Request, kind: str, user_id: str) -> None:
+    limit = getattr(request.app.state.settings, f"QUOTA_{kind.upper()}_PER_DAY")
+    await consume(request.app.state.counters, kind, user_id, limit, _utcnow())
+
+
+def require_quota(kind: str):
+    async def dependency(request: Request, user_id: str = Depends(get_current_user_id)) -> None:
+        await use_quota(request, kind, user_id)
+
+    return dependency
 
 
 async def require_chat_quota(
