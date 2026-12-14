@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "text-embedding-3-small"  # 1536 dims; must match the corpus
 
     DAILY_LLM_BUDGET_USD: float = 5.0
+    # Free key from eia.gov/opendata; without it fuel cost uses a national estimate.
+    EIA_API_KEY: str | None = None
     # Browsers enforce CORS on the web app. The extension's service worker is exempt via
     # host_permissions, so only web origins (dev + prod Vercel URL) belong here.
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
