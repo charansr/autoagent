@@ -1,14 +1,14 @@
 PY := .venv/bin
 OPENAPI_TS := openapi-typescript@7.13.0
 
-.PHONY: local-up local-api local-auth dev test eval migrate gen-types lint check build-ext e2e e2e-live verify
+.PHONY: local-up local-api local-auth dev test eval migrate gen-types lint check build-ext build-web e2e e2e-live verify
 
 dev:
 	$(PY)/uvicorn app.main:app --reload
 
 test:
 	$(PY)/pytest
-	cd extension && npm test
+	npm test --workspace extension --workspace web
 
 # Integration + RAGAS suites call real APIs and cost money.
 eval:
@@ -39,7 +39,8 @@ gen-types:
 lint:
 	$(PY)/ruff check .
 	$(PY)/ruff format --check .
-	cd extension && npm run lint && npm run typecheck
+	npm run lint --workspace extension --workspace web
+	npm run typecheck --workspace extension --workspace web
 
 check: lint test gen-types
 	git diff --exit-code packages/api-types/api.ts
@@ -47,6 +48,9 @@ check: lint test gen-types
 # Loadable unpacked extension in extension/dist (set VITE_* in extension/.env first).
 build-ext:
 	cd extension && npm run build
+
+build-web:
+	npm run build --workspace web
 
 # Real extension in real Chromium against fixtures + a local API stub. Free, ~15s. Not in `check`.
 e2e:
