@@ -1,0 +1,6 @@
+{
+  "name": "autoagent",
+  "private": true,
+  "workspaces": ["packages/shared", "extension", "web"],
+  "engines": { "node": ">=20" }
+}

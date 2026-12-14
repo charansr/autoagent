@@ -1,10 +1,8 @@
-import type { components } from "@api-types";
 import { useCallback, useEffect, useState } from "react";
 import { send, type AuthState } from "../messaging";
+import { toFailure, useClient, type Failure } from "@autoagent/shared/client";
+import type { Schemas as S } from "@autoagent/shared/types";
 import { type ScrapeResult } from "../scrapers";
-import { client, toFailure, type Failure } from "./client";
-
-type S = components["schemas"];
 
 export type AnalysisState =
   | { status: "loading" }
@@ -14,6 +12,7 @@ export type AnalysisState =
 
 /** Scrape result -> /analyze -> full listing (components + cached explanation) + quota. */
 export function useAnalysis(scrape: ScrapeResult) {
+  const client = useClient();
   const [state, setState] = useState<AnalysisState>(
     scrape.ok ? { status: "loading" } : { status: "unreadable", reason: scrape.reason },
   );
@@ -39,7 +38,7 @@ export function useAnalysis(scrape: ScrapeResult) {
     const [full, quota] = await Promise.all([client.listing(analyzed.data.listing_id), client.quota()]);
     if (!full.ok) return setState({ status: "error", failure: toFailure(full) });
     setState({ status: "ready", listing: full.data, quota: quota.ok ? quota.data : null });
-  }, [scrape]);
+  }, [client, scrape]);
 
   // The initial state is already "loading", so only an explicit retry needs to set it.
   useEffect(() => {

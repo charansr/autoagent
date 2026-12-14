@@ -154,6 +154,11 @@ class FakeScores:
         return SCORES
 
 
+class FakeSaved:
+    async def exists(self, user_id, listing_id):
+        return user_id == "user-1" and listing_id == "l1"
+
+
 def client(usage):
     app = FastAPI()
     app.state.limiter = limiter
@@ -164,6 +169,7 @@ def client(usage):
     app.dependency_overrides[deps.get_current_user_id] = lambda: "user-1"
     app.dependency_overrides[deps.get_listing_repo] = FakeListings
     app.dependency_overrides[deps.get_scores_repo] = FakeScores
+    app.dependency_overrides[deps.get_saved_repo] = FakeSaved
     return TestClient(app)
 
 
@@ -172,6 +178,8 @@ def test_get_listing_returns_listing_with_scorecard():
     assert body["title"] == "2018 Civic"
     assert body["scores"] == {"deal_score": 70.0, "risk_score": 30.0, "monthly_cost": 600.0}
     assert body["explanation"] == {"narrative": "n", "v": EXPLAIN_VERSION}
+    assert body["saved"] is True
+    assert body["url"] is None  # listings analysed before 0007 have no stored URL
 
 
 def test_get_listing_404():

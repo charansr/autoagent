@@ -165,6 +165,7 @@ class DashboardItem(BaseModel):
     make: str
     model: str
     mileage: int
+    url: str | None = None
     deal_score: float | None
     risk_score: float | None
     monthly_cost: float | None
