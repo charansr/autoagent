@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { execFileSync, spawn } from "node:child_process";
+import { apiEnv } from "../playwright.config";
 
 const shot = (page: Page, name: string) =>
   process.env.SCREENSHOTS ? page.screenshot({ path: `${process.env.SCREENSHOTS}/${name}.png`, fullPage: true }) : null;
@@ -73,4 +75,39 @@ test("works on a phone", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Scorecard" })).toBeVisible();
   await shot(page, "listing-mobile");
   expect(await overflow()).toBeLessThanOrEqual(0);
+});
+
+test("a saved search turns a new listing into an alert, through a real Celery worker", async ({ page }) => {
+  test.setTimeout(90_000);
+  const env = { ...process.env, ...apiEnv, PYTHONPATH: "." };
+  const py = process.env.PYTHON ?? ".venv/bin/python";
+  // A queue left over from an interrupted run would make this pass or fail for the wrong reason.
+  execFileSync(py, ["-m", "celery", "-A", "app.worker", "purge", "-f", "-Q", "scrape,score,notify"], { cwd: "..", env });
+  const worker = spawn(py, ["-m", "celery", "-A", "app.worker", "worker", "-Q", "scrape,score,notify", "--pool=solo", "--loglevel=warning"], {
+    cwd: "..",
+    env,
+    stdio: "inherit",
+  });
+  try {
+    await signIn(page);
+    await page.getByRole("link", { name: "Searches" }).click();
+    await page.getByLabel("Make").fill("Honda");
+    await page.getByLabel("Model").fill("Civic");
+    await page.getByRole("button", { name: "Save search" }).click();
+    await expect(page.getByRole("heading", { name: "Honda Civic" })).toBeVisible();
+    await shot(page, "searches");
+
+    // What Celery Beat does every two hours.
+    execFileSync(py, ["-c", "from app.worker import scrape_listings; scrape_listings.delay()"], { cwd: "..", env });
+
+    await expect(async () => {
+      await page.goto("/cars");
+      await expect(page.getByRole("link", { name: "2016 Honda Civic EX, clean title" })).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 60_000 });
+    await shot(page, "dashboard-alert");
+    await page.getByRole("link", { name: "2016 Honda Civic EX, clean title" }).click();
+    await expect(page.getByRole("region", { name: "Scorecard" })).toBeVisible();
+  } finally {
+    worker.kill("SIGTERM");
+  }
 });
