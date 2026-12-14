@@ -12,6 +12,7 @@ export function Wordmark({ to = "/" }: { to?: string }) {
 
 const NAV = [
   ["/cars", "Saved cars"],
+  ["/searches", "Searches"],
   ["/settings", "Settings"],
 ] as const;
 

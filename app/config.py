@@ -21,6 +21,31 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "text-embedding-3-small"  # 1536 dims; must match the corpus
 
     DAILY_LLM_BUDGET_USD: float = 5.0
+    # Free key from eia.gov/opendata; without it fuel cost uses a national estimate.
+    EIA_API_KEY: str | None = None
+    # Redis holds quotas, the spend counter and the Celery queues. Without it (local dev) the
+    # API keeps counters in memory and there is no background worker.
+    REDIS_URL: str | None = None
+    # Per-user daily quotas (PRD §12.2). Chat has its own hourly and daily caps below.
+    QUOTA_ANALYSES_PER_DAY: int = 20
+    QUOTA_COMPARISONS_PER_DAY: int = 10
+    QUOTA_DRAFTS_PER_DAY: int = 20
+    # Proactive search (the Celery worker). Without APIFY_TOKEN nothing is scraped.
+    APIFY_TOKEN: str | None = None
+    APIFY_BASE_URL: str = "https://api.apify.com"  # tests point this at a stub
+    APIFY_CRAIGSLIST_ACTOR: str = "fmchisti/craigslist-vehicles-scraper"
+    APIFY_CARS_ACTOR: str = "fmchisti/cars-com-scraper"
+    SCRAPE_INTERVAL_HOURS: float = 2
+    SCRAPE_MAX_ITEMS: int = 10  # per search; about $0.025 a run at $2.50 per 1,000
+    APIFY_MAX_CHARGE_USD: float = 0.10  # hard cap Apify enforces per run
+    MAX_SEARCHES_PER_USER: int = 5
+    # Alert email over SMTP. Unset SMTP_HOST = the email is only logged.
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    ALERT_FROM: str = "AutoAgent <alerts@example.com>"
+    WEB_URL: str = "http://localhost:5173"  # for links in emails
     # Browsers enforce CORS on the web app. The extension's service worker is exempt via
     # host_permissions, so only web origins (dev + prod Vercel URL) belong here.
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
