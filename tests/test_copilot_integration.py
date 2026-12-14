@@ -17,6 +17,7 @@ from app.repositories.usage_repository import UsageRepository
 from app.services.copilot_agent import run_copilot
 from app.services.copilot_tools import ToolContext
 from app.services.llm import LLMService
+from tests.dbutil import ensure_user
 
 
 @pytest.mark.integration
@@ -29,7 +30,7 @@ async def test_two_turn_session_on_a_seeded_listing():
     nhtsa = NHTSAClient()
     listing_repo, scores_repo = ListingRepository(pool), ScoresRepository(pool)
     copilot = CopilotRepository(pool)
-    user_id = str(await pool.fetchval("SELECT id FROM users LIMIT 1"))
+    user_id = await ensure_user(pool)
     listing = await listing_repo.create(
         url=f"https://example.test/smoke/{uuid.uuid4()}", platform="craigslist",
         title="2018 Honda Civic LX", price=17500, year=2018, make="Honda", model="Civic",
