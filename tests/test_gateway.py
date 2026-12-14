@@ -141,6 +141,7 @@ LISTING = ListingRecord(
 SCORES = ScoreRecord(
     id="s1", listing_id="l1", deal_score=70.0, risk_score=30.0, monthly_cost=600.0,
     score_components_json={"deal": {}}, explain_json={"narrative": "n", "v": EXPLAIN_VERSION},
+    scored_at=datetime.now(UTC),
 )  # fmt: skip
 
 
@@ -208,6 +209,7 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
     c = client(FakeUsage([(datetime.now(UTC), 99.0)]))  # budget is 10
     c.app.include_router(analyze_router)
     for dep in (
+        deps.get_fuel_client,
         deps.get_market_comps_repo,
         deps.get_nhtsa_client,
         deps.get_llm_service,
@@ -216,6 +218,12 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
     ):
         c.app.dependency_overrides[dep] = lambda: None
     c.app.dependency_overrides[deps.get_listing_repo] = Cached
+
+    class NoProfile:
+        async def get_by_user_id(self, user_id):
+            return None
+
+    c.app.dependency_overrides[deps.get_user_repo] = NoProfile
     payload = {
         "url": "u", "platform": "craigslist", "title": "t", "price": 1, "year": 2018,
         "make": "Honda", "model": "Civic", "mileage": 1, "description": "d",

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from app.clients.fuel import FuelClient
 from app.clients.nhtsa import NHTSAClient
 from app.config import get_settings
 from app.limiter import limiter
@@ -31,10 +32,12 @@ async def lifespan(app: FastAPI):
         response = await client.get(settings.jwks_url)
         app.state.jwks = response.json()
     app.state.nhtsa = NHTSAClient()
+    app.state.fuel = FuelClient(settings.EIA_API_KEY)
     app.state.usage = UsageRepository(app.state.pool)
     app.state.llm = LLMService(settings, app.state.usage)
     yield
     await app.state.nhtsa.close()
+    await app.state.fuel.close()
     await app.state.pool.close()
 
 
