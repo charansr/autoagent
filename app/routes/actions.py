@@ -15,6 +15,7 @@ from app.dependencies import (
     get_saved_repo,
     get_scores_repo,
     require_llm_budget,
+    require_quota,
 )
 from app.repositories.copilot_repository import CopilotRepository
 from app.repositories.feedback_repository import FeedbackRepository
@@ -49,7 +50,9 @@ class CompareResponse(BaseModel):
 
 
 @router.post(
-    "/api/v1/compare", response_model=CompareResponse, dependencies=[Depends(require_llm_budget)]
+    "/api/v1/compare",
+    response_model=CompareResponse,
+    dependencies=[Depends(require_llm_budget), Depends(require_quota("comparisons"))],
 )
 async def compare(
     body: CompareRequest,
@@ -86,7 +89,7 @@ class SellerDraft(BaseModel):
 @router.post(
     "/api/v1/seller-draft/{listing_id}",
     response_model=SellerDraft,
-    dependencies=[Depends(require_llm_budget)],
+    dependencies=[Depends(require_llm_budget), Depends(require_quota("drafts"))],
 )
 async def seller_draft(
     listing_id: str,
