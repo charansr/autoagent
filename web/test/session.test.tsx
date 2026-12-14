@@ -70,6 +70,20 @@ describe("session and routing", () => {
     expect(await screen.findByRole("heading", { name: "Tell us how you drive" })).toBeInTheDocument();
   });
 
+  it("continues to saved cars once the profile is created (no redirect loop)", async () => {
+    useSession.setState({ status: "in", email: "a@b.co" });
+    localStorage.setItem("autoagent.session", JSON.stringify({ access_token: "t", refresh_token: "r", expires_at: 9e9, email: "a@b.co" }));
+    let created = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") return (created = true), json(200, { id: "u" });
+      if (url.endsWith("/api/v1/auth/me")) return created ? json(200, { id: "u" }) : json(404, { detail: "User not found" });
+      return json(200, { items: [], next_cursor: null });
+    }));
+    at("/cars");
+    await userEvent.click(await screen.findByRole("button", { name: "Save and continue" }));
+    expect(await screen.findByRole("heading", { name: "Saved cars" })).toBeInTheDocument();
+  });
+
   it("shows the product page to visitors at the root", async () => {
     useSession.setState({ status: "out" });
     at("/");

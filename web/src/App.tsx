@@ -17,7 +17,14 @@ function Private({ children }: { children: ReactNode }) {
   const status = useSession((s) => s.status);
   if (status === "loading") return <Skeleton label="Loading" />;
   if (status === "out") return <Navigate to="/login" replace />;
-  return <NeedsProfile>{children}</NeedsProfile>;
+  return <ProfileGate>{children}</ProfileGate>;
+}
+
+function ProfileGate({ children }: { children: ReactNode }) {
+  // Keyed: leaving the welcome form remounts the check, so it re-reads the profile it just saved
+  // instead of redirecting back on the stale "User not found".
+  const welcome = useLocation().pathname === "/welcome";
+  return <NeedsProfile key={welcome ? "welcome" : "app"}>{children}</NeedsProfile>;
 }
 
 function NeedsProfile({ children }: { children: ReactNode }) {
