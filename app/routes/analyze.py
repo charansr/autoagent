@@ -6,6 +6,7 @@ from app.dependencies import (
     get_current_user_id,
     get_user_repo,
     require_llm_budget,
+    use_quota,
 )
 from app.limiter import ANALYZE_LIMIT, limiter
 from app.repositories.user_repository import UserRepository
@@ -34,6 +35,7 @@ async def analyze_listing(
 ):
     async def gate():
         await require_llm_budget(request)
+        await use_quota(request, "analyses", user_id)  # only uncached analyses count
 
     profile = await users.get_by_user_id(user_id)  # the ZIP picks the local gas price
     result = await analyzer.analyze(

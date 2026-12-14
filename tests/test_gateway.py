@@ -18,6 +18,7 @@ from app.repositories.listing_repository import ListingRecord
 from app.repositories.scores_repository import ScoreRecord
 from app.routes.listings import router as listings_router
 from app.routes.quota import router as quota_router
+from app.services.counters import MemoryCounters
 from app.services.llm import LLMService
 from app.services.score_text import EXPLAIN_VERSION
 
@@ -155,6 +156,11 @@ class FakeScores:
         return SCORES
 
 
+class FakeCopilot:
+    async def user_message_window(self, user_id, window):
+        return 0, None
+
+
 class FakeSaved:
     async def exists(self, user_id, listing_id):
         return user_id == "user-1" and listing_id == "l1"
@@ -164,6 +170,7 @@ def client(usage):
     app = FastAPI()
     app.state.limiter = limiter
     app.state.usage = usage
+    app.state.counters = MemoryCounters()
     app.state.settings = make_settings(DAILY_LLM_BUDGET_USD=10.0)
     app.include_router(listings_router)
     app.include_router(quota_router)
@@ -171,6 +178,7 @@ def client(usage):
     app.dependency_overrides[deps.get_listing_repo] = FakeListings
     app.dependency_overrides[deps.get_scores_repo] = FakeScores
     app.dependency_overrides[deps.get_saved_repo] = FakeSaved
+    app.dependency_overrides[deps.get_copilot_repo] = FakeCopilot
     return TestClient(app)
 
 
@@ -323,3 +331,13 @@ async def test_explanation_prompt_is_plain_english_and_versioned():
     prompt = " ".join(m["content"] for m in seen["messages"])
     assert "Deal Score: not available" in prompt and "_sub" not in prompt
     assert out == {"narrative": "Plain text.", "v": EXPLAIN_VERSION}
+
+
+def test_quota_lists_this_users_daily_limits():
+    body = client(FakeUsage()).get("/api/v1/quota").json()
+    assert {q["name"]: q["limit"] for q in body["daily"]} == {
+        "Analyses": 20,
+        "Comparisons": 10,
+        "Seller drafts": 20,
+        "Copilot messages (last 24 hours)": 150,
+    }
