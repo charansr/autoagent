@@ -1,5 +1,5 @@
-// Supabase email/password auth over its REST API (no SDK: three calls). Tokens live in
-// chrome.storage.session, which is memory-only, extension-only, and cleared on browser restart.
+// Supabase email/password auth over its REST API (no SDK: three calls). Where the session is kept
+// is the caller's choice: chrome.storage.session in the extension, localStorage in the web app.
 
 export interface Session {
   access_token: string;
@@ -24,13 +24,6 @@ export interface AuthDeps {
 
 const REFRESH_MARGIN_S = 60;
 
-export function chromeSessionStore(): SessionStore {
-  return {
-    get: async () => ((await chrome.storage.session.get("session")).session as Session | undefined) ?? null,
-    set: async (s) => (s ? chrome.storage.session.set({ session: s }) : chrome.storage.session.remove("session")),
-  };
-}
-
 export function createAuth(deps: AuthDeps) {
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
   // Supabase refresh tokens are single-use: two concurrent refreshes would invalidate each other.
@@ -44,11 +37,18 @@ export function createAuth(deps: AuthDeps) {
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return json.error_description ?? json.msg ?? "Sign-in failed";
+    return toSession(json);
+  }
+
+  function toSession(
+    json: { access_token: string; refresh_token: string; expires_in?: number; user?: { email?: string } },
+    email = "",
+  ): Session {
     return {
       access_token: json.access_token,
       refresh_token: json.refresh_token,
       expires_at: now() + (json.expires_in ?? 3600),
-      email: json.user?.email ?? "",
+      email: json.user?.email ?? email,
     };
   }
 
@@ -68,6 +68,23 @@ export function createAuth(deps: AuthDeps) {
       if (typeof result === "string") return { ok: false, error: result };
       await deps.store.set(result ?? null);
       return { ok: true };
+    },
+    /** Creates an account. Supabase returns a session straight away unless the project requires
+     *  email confirmation, in which case there is nothing to store yet. */
+    async signup(
+      email: string,
+      password: string,
+    ): Promise<{ ok: true; needsConfirmation: boolean } | { ok: false; error: string }> {
+      const res = await deps.fetch(`${deps.supabaseUrl}/auth/v1/signup`, {
+        method: "POST",
+        headers: { apikey: deps.anonKey, "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, error: json.error_description ?? json.msg ?? "Sign-up failed" };
+      if (!json.access_token) return { ok: true, needsConfirmation: true };
+      await deps.store.set(toSession(json, email));
+      return { ok: true, needsConfirmation: false };
     },
     logout: () => deps.store.set(null),
     async state() {

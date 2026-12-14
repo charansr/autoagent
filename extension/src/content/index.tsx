@@ -1,13 +1,23 @@
 import { createRoot } from "react-dom/client";
 import { scrapeListing, type ScrapeResult } from "../scrapers";
 import { App } from "../sidebar/App";
+import font from "@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2";
 import css from "../sidebar/styles.css?inline";
 
 const scrape = () => scrapeListing(document, new URL(location.href));
 
+// @font-face inside a shadow root is ignored, so register the face on the document. Loading it from
+// bytes means the listing site's font CSP and network never come into it.
+function loadFont() {
+  if (typeof FontFace === "undefined" || !font.startsWith("data:")) return; // dev server: system font
+  const bytes = Uint8Array.from(atob(font.slice(font.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+  void new FontFace("Overpass Variable", bytes, { weight: "100 900" }).load().then((f) => document.fonts.add(f));
+}
+
 // Shadow DOM isolates the sidebar: the site's CSS can't reach in, ours can't leak out.
 function mount(result: ScrapeResult) {
   if (document.getElementById("autoagent-root")) return;
+  loadFont();
   const host = document.createElement("div");
   host.id = "autoagent-root";
   const shadow = host.attachShadow({ mode: "open" });

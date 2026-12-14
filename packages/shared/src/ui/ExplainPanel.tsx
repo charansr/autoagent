@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { client, toFailure, type Failure } from "./client";
-import { ErrorState } from "./ui";
+import { toFailure, useClient, type Failure } from "../client";
+import { ErrorState } from "./base";
 
 export function ExplainPanel({ listingId, initial }: { listingId: string; initial: string | null }) {
+  const client = useClient();
   const [text, setText] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -20,13 +21,15 @@ export function ExplainPanel({ listingId, initial }: { listingId: string; initia
     // Opening the panel is the user's request for an explanation, so it loads then (one LLM call,
     // cached server-side afterwards) instead of hiding a second "Explain" button inside it.
     <details
-      className="rounded-lg border border-slate-200 p-3 text-sm"
+      className="rounded border border-line bg-paper px-4 py-3 text-sm text-ink"
       open={!!initial}
       onToggle={(e) => e.currentTarget.open && !text && !busy && void load()}
     >
-      <summary className="cursor-pointer font-medium">Why these scores?</summary>
-      <div className="mt-2 space-y-2">
-        {text ? text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>) : busy && <p className="text-slate-500">Explaining…</p>}
+      <summary className="cursor-pointer font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal">
+        Why these scores?
+      </summary>
+      <div className="mt-2 space-y-2 leading-relaxed">
+        {text ? text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>) : busy && <p className="text-muted">Explaining…</p>}
         {failure && <ErrorState failure={failure} onRetry={load} />}
       </div>
     </details>

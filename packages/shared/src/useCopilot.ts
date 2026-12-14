@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CHAT_PORT, type ChatEvent, type ChatStart } from "../messaging";
-import { client, type Failure } from "./client";
+import { toFailure, useClient, useTransport, type Failure } from "./client";
+import type { ChatEvent } from "./types";
 
 export interface Message {
   role: "user" | "assistant";
@@ -44,49 +44,46 @@ export function reduce(s: CopilotState, e: ChatEvent): CopilotState {
         messages: last?.role === "assistant" && !last.text ? msgs.slice(0, -1) : msgs,
         failure: { kind: "other", message: e.data.message },
       }; // fmt: skip
-    case "http_error": {
-      const d = e.data;
-      const kind = d.signedOut ? "signed_out" : d.status === 429 ? "rate_limited" : d.status === 503 ? "unavailable" : "other";
+    case "http_error":
       return {
         ...s, thinking: false, tool: null, streaming: false,
         messages: msgs.slice(0, -2), // remove the unanswered user + empty assistant bubbles
-        failure: { kind, message: d.error, resetAt: d.resetAt },
+        failure: toFailure(e.data),
       }; // fmt: skip
-    }
   }
 }
 
 export function useCopilot(listingId: string) {
   const [state, setState] = useState<CopilotState>(empty);
-  const port = useRef<chrome.runtime.Port | null>(null);
+  const transport = useTransport();
+  const client = useClient();
+  const cancel = useRef<(() => void) | null>(null);
   const sessionId = useRef<string | undefined>(undefined);
 
-  useEffect(() => () => port.current?.disconnect(), []);
+  useEffect(() => () => cancel.current?.(), []);
 
   const send = useCallback(
     (message: string) => {
-      port.current?.disconnect();
-      const p = chrome.runtime.connect({ name: CHAT_PORT });
-      port.current = p;
-      p.onMessage.addListener((e: ChatEvent) => {
-        if (e.event === "done") sessionId.current = e.data.session_id;
-        setState((s) => reduce(s, e));
-        if (e.event === "done" || e.event === "error" || e.event === "http_error") p.disconnect();
-      });
+      cancel.current?.();
       setState((s) => ({
         ...s, failure: null, thinking: true, streaming: true,
         messages: [...s.messages, { role: "user", text: message }, { role: "assistant", text: "" }],
       })); // fmt: skip
-      const start: ChatStart = { listingId, message, sessionId: sessionId.current };
-      p.postMessage(start);
+      cancel.current = transport.chat({ listingId, message, sessionId: sessionId.current }, (e) => {
+        if (e.event === "done") sessionId.current = e.data.session_id;
+        setState((s) => reduce(s, e));
+      });
     },
-    [listingId],
+    [listingId, transport],
   );
 
-  const rate = useCallback(async (turnId: string, rating: 1 | -1) => {
-    setState((s) => ({ ...s, messages: s.messages.map((m) => (m.turnId === turnId ? { ...m, rating } : m)) }));
-    await client.feedback(turnId, rating);
-  }, []);
+  const rate = useCallback(
+    async (turnId: string, rating: 1 | -1) => {
+      setState((s) => ({ ...s, messages: s.messages.map((m) => (m.turnId === turnId ? { ...m, rating } : m)) }));
+      await client.feedback(turnId, rating);
+    },
+    [client],
+  );
 
   return { state, send, rate };
 }
