@@ -1,7 +1,7 @@
 PY := .venv/bin
 OPENAPI_TS := openapi-typescript@7.13.0
 
-.PHONY: dev test eval migrate gen-types lint check build-ext e2e e2e-live verify
+.PHONY: local-up local-api local-auth dev test eval migrate gen-types lint check build-ext e2e e2e-live verify
 
 dev:
 	$(PY)/uvicorn app.main:app --reload
@@ -13,6 +13,20 @@ test:
 # Integration + RAGAS suites call real APIs and cost money.
 eval:
 	$(PY)/pytest -m integration
+
+# Full stack with no cloud accounts: compose Postgres/Redis + a dev-only auth server.
+LOCAL_ENV := DATABASE_URL=postgresql://postgres:postgres@localhost:54329/autoagent \
+	SUPABASE_URL=http://localhost:54330 REDIS_URL=redis://localhost:63799/0
+
+local-up:
+	docker compose up -d --wait
+	$(LOCAL_ENV) $(PY)/alembic upgrade head
+
+local-auth:
+	$(PY)/python scripts/dev_auth.py
+
+local-api:
+	$(LOCAL_ENV) $(PY)/uvicorn app.main:app --reload
 
 migrate:
 	$(PY)/alembic upgrade head
