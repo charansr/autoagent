@@ -88,7 +88,7 @@ class MarketCompsRepository:
                 """
                 SELECT year, price, mileage_bucket FROM market_comps
                 WHERE lower(make) = lower($1) AND lower(model) = lower($2)
-                  AND year BETWEEN $3 - $4 AND $3 + $4
+                  AND year BETWEEN $3::int - $4::int AND $3::int + $4::int
                 LIMIT 300
                 """,
                 make,
