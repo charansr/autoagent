@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatEvent, WorkerRequest } from "../src/messaging";
 import type { ScrapeResult } from "../src/scrapers";
 import { App } from "../src/sidebar/App";
-import { band } from "../src/sidebar/scoreBand";
-import { reduce, type CopilotState } from "../src/sidebar/useCopilot";
+import { band } from "@autoagent/shared/scoreBand";
+import { reduce, type CopilotState } from "@autoagent/shared/useCopilot";
 
 const listing = {
   url: "https://www.craigslist.org/view/d/x/1", platform: "craigslist", title: "2013 Toyota Camry LE",

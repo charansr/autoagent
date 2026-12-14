@@ -1,6 +1,6 @@
-import type { ApiRequest, ApiResult, ChatEvent, ChatStart } from "../messaging";
 import type { Auth } from "./auth";
 import { parseSse } from "./sse";
+import type { ApiRequest, ApiResult, ChatEvent, ChatStart } from "./types";
 
 export interface ApiDeps {
   fetch: typeof fetch;
@@ -38,8 +38,8 @@ export function createApi(deps: ApiDeps) {
   const signedOut: Failure = { ok: false, status: 401, error: "Signed out", signedOut: true };
 
   return {
-    async call(req: ApiRequest): Promise<ApiResult<unknown>> {
-      // The worker is a privileged proxy: refuse anything but our own API surface.
+    async call(req: ApiRequest & { type?: "api" }): Promise<ApiResult<unknown>> {
+      // In the extension the caller is a privileged proxy: refuse anything but our own API surface.
       if (!req.path.startsWith("/api/v1/") || req.path.includes("..")) {
         return { ok: false, status: 400, error: "Path not allowed" };
       }

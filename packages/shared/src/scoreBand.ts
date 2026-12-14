@@ -9,3 +9,10 @@ export const BAND_LABEL = {
   deal: { green: "Great deal", yellow: "Fair price", orange: "Pricey", red: "Overpriced" },
   risk: { green: "Low risk", yellow: "Moderate risk", orange: "High risk", red: "Very high risk" },
 } as const;
+
+export const BAND_TEXT: Record<Band, string> = {
+  green: "bg-good-soft text-good",
+  yellow: "bg-fair-soft text-fair",
+  orange: "bg-poor-soft text-poor",
+  red: "bg-bad-soft text-bad",
+};
