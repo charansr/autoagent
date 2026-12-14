@@ -271,6 +271,15 @@ export interface components {
             /** Narrative */
             narrative: string;
         };
+        /** DailyQuota */
+        DailyQuota: {
+            /** Name */
+            name: string;
+            /** Used */
+            used: number;
+            /** Limit */
+            limit: number;
+        };
         /** DashboardItem */
         DashboardItem: {
             /** Id */
@@ -470,6 +479,8 @@ export interface components {
             spend_today_usd: number;
             /** Daily Budget Usd */
             daily_budget_usd: number;
+            /** Daily */
+            daily: components["schemas"]["DailyQuota"][];
         };
         /** Scorecard */
         Scorecard: {
