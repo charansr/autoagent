@@ -7,7 +7,7 @@ import { ProfileForm } from "../src/features/settings/ProfileForm";
 import { Settings } from "../src/features/settings/Settings";
 import { fail, fakeTransport, listing, ok, renderAt } from "./fake";
 
-const quota = { analyze_limit: 10, analyze_remaining: 7, analyze_resets_at: null, spend_today_usd: 0.4, daily_budget_usd: 5 };
+const quota = { analyze_limit: 10, analyze_remaining: 7, analyze_resets_at: null, spend_today_usd: 0.4, daily_budget_usd: 5, daily: [{ name: "Seller drafts", used: 3, limit: 20 }] };
 
 describe("listing page", () => {
   it("shows the scorecard, a link to the original, and the copilot", async () => {
@@ -66,6 +66,7 @@ describe("profile", () => {
       "PUT /api/v1/auth/me": (body) => ok({ ...profile, ...(body as object) }),
     });
     renderAt("/settings", "/settings", <Settings />, t);
+    expect(await screen.findByText("3 of 20 used")).toBeInTheDocument();
     const zip = await screen.findByLabelText("ZIP code");
     expect(zip).toHaveValue("94568");
     expect(screen.getByText("7 of 10")).toBeInTheDocument();

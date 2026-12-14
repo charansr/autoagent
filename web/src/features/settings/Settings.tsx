@@ -38,6 +38,14 @@ export function Settings() {
                 {quota.data.analyze_remaining} of {quota.data.analyze_limit}
               </dd>
             </div>
+            {quota.data.daily.map((q) => (
+              <div key={q.name} className="flex justify-between gap-4 p-3">
+                <dt>{q.name}</dt>
+                <dd className="font-bold tabular-nums">
+                  {q.used} of {q.limit} used
+                </dd>
+              </div>
+            ))}
             <div className="flex justify-between gap-4 p-3">
               <dt>AI budget used today (shared by everyone)</dt>
               <dd className="font-bold tabular-nums">
