@@ -26,6 +26,15 @@ class SavedListingsRepository:
                 listing_id,
             )
 
+    async def exists(self, user_id: str, listing_id: str) -> bool:
+        async with self._pool.acquire() as conn:
+            return await conn.fetchval(
+                "SELECT EXISTS (SELECT 1 FROM saved_listings "
+                "WHERE user_id = $1::uuid AND listing_id = $2::uuid)",
+                user_id,
+                listing_id,
+            )
+
     async def page(
         self, user_id: str, limit: int, after: tuple[datetime, str] | None
     ) -> list[dict]:
@@ -35,7 +44,7 @@ class SavedListingsRepository:
             rows = await conn.fetch(
                 """
                 SELECT s.created_at AS saved_at, l.id, l.platform, l.title, l.price, l.year,
-                       l.make, l.model, l.mileage,
+                       l.make, l.model, l.mileage, l.url,
                        sc.deal_score, sc.risk_score, sc.monthly_cost
                 FROM saved_listings s
                 JOIN listings l ON l.id = s.listing_id

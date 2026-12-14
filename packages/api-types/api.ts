@@ -47,7 +47,8 @@ export interface paths {
         };
         /** Get User Profile */
         get: operations["get_user_profile_api_v1_auth_me_get"];
-        put?: never;
+        /** Update User Profile */
+        put: operations["update_user_profile_api_v1_auth_me_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -288,6 +289,8 @@ export interface components {
             model: string;
             /** Mileage */
             mileage: number;
+            /** Url */
+            url?: string | null;
             /** Deal Score */
             deal_score: number | null;
             /** Risk Score */
@@ -420,6 +423,10 @@ export interface components {
             description: string;
             /** Status */
             status: string | null;
+            /** Url */
+            url: string | null;
+            /** Saved */
+            saved: boolean;
             scores: components["schemas"]["Scorecard"] | null;
             /** Score Components */
             score_components: {
@@ -429,6 +436,27 @@ export interface components {
             explanation: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** OnboardResponse */
+        OnboardResponse: {
+            /** Created */
+            created: boolean;
+            /** User Id */
+            user_id: string | null;
+            /** Detail */
+            detail?: string | null;
+        };
+        /**
+         * ProfileUpdate
+         * @description Full replacement of the editable fields (PUT): an omitted field is cleared.
+         */
+        ProfileUpdate: {
+            /** Zip Code */
+            zip_code?: string | null;
+            /** Age Bracket */
+            age_bracket?: ("18-24" | "25-34" | "35-44" | "45-54" | "55-64" | "65+") | null;
+            /** Monthly Mileage Est */
+            monthly_mileage_est?: number | null;
         };
         /** QuotaResponse */
         QuotaResponse: {
@@ -504,6 +532,24 @@ export interface components {
              */
             monthly_mileage_est?: number | null;
         };
+        /** UserProfile */
+        UserProfile: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Zip Code */
+            zip_code: string | null;
+            /** Age Bracket */
+            age_bracket: string | null;
+            /** Monthly Mileage Est */
+            monthly_mileage_est: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -578,7 +624,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OnboardResponse"];
                 };
             };
             /** @description Validation Error */
@@ -607,7 +653,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+        };
+    };
+    update_user_profile_api_v1_auth_me_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

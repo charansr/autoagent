@@ -19,6 +19,7 @@ class ListingRecord:
     seller_info: str | None
     status: str | None
     scraped_at: object | None
+    url: str | None = None  # None for rows analysed before migration 0007
 
     def __post_init__(self):
         # asyncpg returns uuid.UUID for uuid columns; the API contract is string.
@@ -68,9 +69,9 @@ class ListingRepository:
             row = await conn.fetchrow(
                 """
                 INSERT INTO listings
-                    (url_hash, platform, title, price, year, make, model, mileage, description)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-                ON CONFLICT (url_hash) DO UPDATE SET scraped_at = now()
+                    (url_hash, platform, title, price, year, make, model, mileage, description, url)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                ON CONFLICT (url_hash) DO UPDATE SET scraped_at = now(), url = EXCLUDED.url
                 RETURNING *
                 """,
                 url_hash,
@@ -82,6 +83,7 @@ class ListingRepository:
                 model,
                 mileage,
                 description,
+                url,
             )
         return ListingRecord(**dict(row))
 
