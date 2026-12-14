@@ -3,6 +3,7 @@ import { band, BAND_TEXT } from "@autoagent/shared/scoreBand";
 import { Button, buttonClass, ErrorState, inputClass, Skeleton } from "@autoagent/shared/ui/base";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Alerts } from "../searches/Alerts";
 import { SORTS, sortItems, type Item, type SortKey } from "./sort";
 import { useSaved } from "./useSaved";
 
@@ -71,6 +72,7 @@ export function Dashboard() {
 
   return (
     <div className="space-y-4">
+      <Alerts />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-black">Saved cars</h1>
         {!!items?.length && (

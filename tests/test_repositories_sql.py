@@ -130,3 +130,56 @@ async def test_analyze_pipeline_runs_on_real_sql_and_rescores_in_place(pool):
         await pool.execute("DELETE FROM market_comps WHERE make = 'ZzPipe'")
         await pool.execute("DELETE FROM scores WHERE listing_id = $1::uuid", first.listing_id)
         await pool.execute("DELETE FROM listings WHERE id = $1::uuid", first.listing_id)
+
+
+async def test_preferences_and_alerts_sql(pool):
+    from app.repositories.alerts_repository import AlertsRepository
+    from app.repositories.failed_jobs_repository import FailedJobsRepository
+    from app.repositories.preferences_repository import FIELDS, PreferencesRepository
+
+    user_id = str(uuid.uuid4())
+    await pool.execute(
+        "INSERT INTO users (id, email, zip_code) VALUES ($1::uuid, $2, '94568')",
+        user_id, f"{user_id}@example.test",
+    )  # fmt: skip
+    prefs, alerts = PreferencesRepository(pool), AlertsRepository(pool)
+    values = {**dict.fromkeys(FIELDS), "make": "Honda", "model": "Civic",
+              "radius_miles": 50, "notify_email": True}  # fmt: skip
+    listing = await ListingRepository(pool).create(
+        url=f"https://example.test/{uuid.uuid4()}", platform="cars_com", title="t", price=9000,
+        year=2015, make="ZzAlert", model="M", mileage=1, description="d",
+    )  # fmt: skip
+    try:
+        mine = await prefs.create(user_id, values, limit=1)
+        assert mine.make == "Honda" and mine.year_min is None and mine.zip_code
+        assert await prefs.create(user_id, values, limit=1) is None  # limit
+        assert [p.id for p in await prefs.list_for_user(user_id)] == [mine.id]
+        assert mine.id in [p.id for p in await prefs.active()]
+        assert [p.id for p in await prefs.active([mine.id])] == [mine.id]
+
+        alert_id = await alerts.create(user_id, listing.id, mine.id)
+        assert await alerts.create(user_id, listing.id, mine.id) == alert_id  # not yet emailed
+        sent = await alerts.claim(alert_id)
+        assert sent.price == 9000 and sent.deal_score is None and "@" in sent.email
+        assert await alerts.claim(alert_id) is None
+        assert await alerts.create(user_id, listing.id, mine.id) is None  # already emailed
+        await alerts.release(alert_id)
+        assert await alerts.claim(alert_id) is not None
+
+        assert await alerts.mark_opened(str(uuid.uuid4()), alert_id) is False  # not yours
+        assert await alerts.mark_opened(user_id, alert_id) is True
+        [row] = await alerts.list_for_user(user_id)
+        assert row.opened_at is not None
+
+        # deleting a search keeps the alerts it already produced
+        assert await prefs.delete(str(uuid.uuid4()), mine.id) is False
+        assert await prefs.delete(user_id, mine.id) is True
+        assert len(await alerts.list_for_user(user_id)) == 1
+
+        await FailedJobsRepository(pool).record("t", [alert_id], "boom")
+    finally:
+        await pool.execute("DELETE FROM failed_jobs WHERE task = 't'")
+        await pool.execute("DELETE FROM alerts WHERE user_id = $1::uuid", user_id)
+        await pool.execute("DELETE FROM user_preferences WHERE user_id = $1::uuid", user_id)
+        await pool.execute("DELETE FROM listings WHERE id = $1::uuid", listing.id)
+        await pool.execute("DELETE FROM users WHERE id = $1::uuid", user_id)
