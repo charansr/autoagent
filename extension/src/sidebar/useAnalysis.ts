@@ -17,7 +17,7 @@ export function useAnalysis(scrape: ScrapeResult) {
     scrape.ok ? { status: "loading" } : { status: "unreadable", reason: scrape.reason },
   );
 
-  const load = useCallback(async () => {
+  const run = useCallback(async () => {
     if (!scrape.ok) return;
     // Profile is best-effort: a user who hasn't onboarded gets backend defaults.
     let me = await client.me();
@@ -39,6 +39,15 @@ export function useAnalysis(scrape: ScrapeResult) {
     if (!full.ok) return setState({ status: "error", failure: toFailure(full) });
     setState({ status: "ready", listing: full.data, quota: quota.ok ? quota.data : null });
   }, [client, scrape]);
+
+  const load = useCallback(async () => {
+    try {
+      await run();
+    } catch (e) {
+      // A closed worker channel / invalidated extension context rejects send(): don't spin forever.
+      setState({ status: "error", failure: { kind: "offline", message: e instanceof Error ? e.message : String(e) } });
+    }
+  }, [run]);
 
   // The initial state is already "loading", so only an explicit retry needs to set it.
   useEffect(() => {

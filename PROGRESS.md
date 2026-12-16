@@ -4,6 +4,15 @@ Status: Phases 0–6 merged to `main`. Phase 7 in progress.
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
+## Review triage process (used for every reviewer report)
+
+1. **Collect** each finding with file:line, defect and failure scenario. Drop anything without a scenario.
+2. **Verify** it myself: `graphify query` to locate the code, then read it and reproduce with a failing test. A finding I cannot reproduce is marked "not confirmed" and not fixed.
+3. **Classify**: P0 data loss, security or money runaway (fix now, test first); P1 wrong behaviour users can hit (fix this phase); P2 hardening or hygiene (fix if small, else log under Later); Rejected (reviewer wrong, with the reason).
+4. **Fix** P0/P1 test first, one commit per finding (`fix:` message naming the finding), never by weakening a test or threshold. Anything touching scoring formulas, weights or thresholds is not changed; it is reported.
+5. **Record** a table in the final report: finding, class, outcome (fixed, deferred, rejected), commit.
+6. **Re-run** `make check`, `make test-db`, and the e2e suites before merging.
+
 ## Phase 6 — Redis, Celery, proactive search (done, not run against live Apify or SMTP)
 
 - **One scoring pipeline** (`app/services/analysis.py`) used by the API and the worker, so both score a car identically.
@@ -123,3 +132,10 @@ Branch `phase-0-hygiene`; one PR per item, merged into it.
 - Fix `listings.status` default (stored with literal quotes) in a new migration.
 - Make `/analyze` atomic (listing + scores in one transaction) and add a 24h TTL to its cache.
 - Distinguish "NHTSA failed" from "NHTSA returned nothing" so errors don't read as clean history.
+
+## Phases 7-8 (CI, eval, review fixes, deploy configs)
+- **Built:** 50-case scoring regression set plus direction checks, 50-question RAG golden set, weekly eval digest and copilot faithfulness sampler, CI (6 jobs) and nightly eval workflow, four-reviewer triage and fixes (merged via parallel worktrees), vercel.json, extension zip target, DEPLOY.md, README, docs/DECISIONS.md.
+- **Found by live run:** OpenAI retired `gpt-5-nano` and `gpt-4.1-nano`; every LLM call and the RAGAS gate failed (RAGAS returned NaN, not a loud error). Defaults moved to `gpt-4.1-mini` / `gpt-5.4-nano`; judge `gpt-4.1-mini`.
+- **Eval:** RAGAS context_recall 0.707 / precision 0.808 on 50 questions (gate 0.70, unchanged). Original 20: 0.758. The 30 new questions are unreviewed.
+- **Not run:** live Apify/SMTP/EIA, fueleconomy.gov real response, live Supabase, deployment.
+- **Open:** Deal Score mileage formula vs PRD; snapshot golden cases 21-50; deferred review items (see HANDOFF).

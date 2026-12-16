@@ -12,7 +12,7 @@ from app.services.analysis import Analyzer, ListingPayload
 from app.services.llm import ExtractionResult
 
 PAYLOAD = ListingPayload(
-    url="https://x.test/1", platform="craigslist", title="2015 Honda Civic", price=9000,
+    url="https://sfbay.craigslist.org/1.html", platform="craigslist", title="2015 Honda Civic", price=9000,
     year=2015, make="Honda", model="Civic", mileage=80_000, description="one owner",
 )  # fmt: skip
 
@@ -145,7 +145,11 @@ async def test_failed_nhtsa_complaints_are_not_read_as_a_clean_record():
     c = (await a.analyze(PAYLOAD)).scores.score_components_json
     assert c["risk"]["complaint_sub"] is None and "complaint" in c["risk"]["excluded"]
     assert c["inputs"]["nhtsa_available"] is False
-    assert (await a.analyze(PAYLOAD)).cached is False  # incomplete results are retried
+    # Degraded scorecards are served for 6h (not retried every call): an NHTSA outage must not
+    # re-spend LLM money on every listing. After that they are rescored.
+    assert (await a.analyze(PAYLOAD)).cached is True
+    a.scores.row.scored_at = datetime.now(UTC) - timedelta(hours=7)
+    assert (await a.analyze(PAYLOAD)).cached is False
 
 
 async def test_failed_recall_lookup_is_flagged():
@@ -176,3 +180,45 @@ async def test_budget_is_only_checked_when_money_is_about_to_be_spent():
     a.scores.row = None
     with pytest.raises(Broke):
         await a.analyze(PAYLOAD, before_spend=gate)
+
+
+async def test_llm_failures_degrade_instead_of_failing_the_analysis():
+    class Down(LLM):
+        async def extract_features(self, text, **kw):
+            raise RuntimeError("boom sk-secret")
+
+        async def embed(self, text, **kw):
+            raise RuntimeError("boom")
+
+    a = analyzer(llm=Down())
+    c = (await a.analyze(PAYLOAD)).scores.score_components_json
+    assert c["risk"]["rag_sub"] is None and c["risk"]["owner_sub"] is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"url": "https://evil.test/1"},
+        {"url": "https://evilcraigslist.org/1"},
+        {"url": "http://sfbay.craigslist.org/1"},
+        {"platform": "ebay"},
+        {"title": "t" * 301},
+        {"make": "m" * 61},
+        {"description": "d" * 10_001},
+        {"url": "https://www.cars.com/" + "a" * 2000},
+    ],
+)
+def test_listing_payload_rejects_unbounded_or_foreign_input(bad):
+    with pytest.raises(ValueError):
+        ListingPayload(**{**PAYLOAD.model_dump(), **bad})
+
+
+def test_listing_payload_accepts_real_hosts():
+    ListingPayload(**{**PAYLOAD.model_dump(), "url": "https://www.cars.com/vehicledetail/x/"})
+
+
+def test_copilot_listing_parser_text_is_bounded():
+    from app.services.copilot_tools import TextArgs
+
+    with pytest.raises(ValueError):
+        TextArgs(text="x" * 10_001)

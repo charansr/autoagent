@@ -42,7 +42,7 @@ MIN_QUESTIONS_WITH_RESULTS = 10
 
 @pytest.mark.integration
 def test_rag_recall_meets_threshold():
-    """Assert context_recall >= 0.70 on the 20-question golden set."""
+    """Assert context_recall >= 0.70 on the golden question set."""
     try:
         get_settings()
     except ValidationError as e:
@@ -147,7 +147,7 @@ async def _run_rag_eval() -> dict:
 
     dataset = EvaluationDataset(samples=samples)
 
-    # RAGAS uses gpt-4.1-nano to judge relevance and coverage.
+    # RAGAS uses gpt-4.1-mini to judge relevance and coverage.
     # llm_factory is the 0.4.x API for wiring a provider LLM into RAGAS metrics.
     # Each metric gets the LLM injected at construction time so RAGAS can call
     # it when judging whether a retrieved chunk is relevant (ContextPrecision)
@@ -156,9 +156,9 @@ async def _run_rag_eval() -> dict:
     # passing experiment_name here creates a named eval run in LangSmith for
     # trend tracking across CI runs.
     #
-    # gpt-4.1-nano (not gpt-5-nano) is required here: RAGAS uses instructor
-    # internally which imposes a low max_tokens ceiling. gpt-5-nano's reasoning
-    # step burns the entire budget before outputting JSON. gpt-4.1-nano has no
+    # gpt-4.1-mini (not a reasoning model) is required here: RAGAS uses instructor
+    # internally which imposes a low max_tokens ceiling. a reasoning model's
+    # step burns the entire budget before outputting JSON. gpt-4.1-mini has no
     # reasoning step and works correctly with instructor's structured output.
     from openai import OpenAI
     from ragas.llms import llm_factory
@@ -176,7 +176,7 @@ async def _run_rag_eval() -> dict:
             judge_usage.append((usage["prompt_tokens"], usage["completion_tokens"]))
 
     ragas_llm = llm_factory(
-        "gpt-4.1-nano",
+        "gpt-4.1-mini",
         client=OpenAI(
             api_key=settings.OPENAI_API_KEY,
             http_client=httpx.Client(event_hooks={"response": [record_usage]}),
@@ -203,10 +203,10 @@ async def _run_rag_eval() -> dict:
         await usage_repo.log(
             user_id=None,
             endpoint="eval:ragas-judge",
-            model="gpt-4.1-nano",
+            model="gpt-4.1-mini",
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
-            cost_usd=settings.cost_usd("gpt-4.1-nano", prompt_tokens, completion_tokens),
+            cost_usd=settings.cost_usd("gpt-4.1-mini", prompt_tokens, completion_tokens),
         )
     await pool.close()
 

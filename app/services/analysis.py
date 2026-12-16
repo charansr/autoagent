@@ -4,16 +4,20 @@ scoring/."""
 
 import asyncio
 import hashlib
+import logging
 import statistics
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field
+from fastapi import HTTPException
+from pydantic import BaseModel, Field, field_validator
 
 from app.repositories.scores_repository import ScoreRecord
 from app.services.complaints import complaint_baseline
+from app.services.llm import ExtractionResult
 from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
 from scoring.reliability import reliability_subscore
@@ -23,24 +27,53 @@ from scoring.risk_score import risk_score
 # reliable; only discussion sources may feed the reliability sub-score.
 RELIABILITY_SOURCES = ("reddit",)
 EP = "/api/v1/analyze"  # llm_usage.endpoint label
+LISTING_HOSTS = ("craigslist.org", "cars.com")
 CACHE_TTL = timedelta(hours=24)  # PRD §12.4
+DEGRADED_TTL = timedelta(hours=6)  # scored without NHTSA data: retry later, not on every call
+logger = logging.getLogger(__name__)
+
+
+async def _degrade(coro, fallback, what: str):
+    """An LLM hiccup must not 500 the whole scorecard: log the exception type only (messages can
+    carry keys) and fall back so the affected sub-score is excluded."""
+    try:
+        return await coro
+    except HTTPException:
+        raise  # budget / quota gates are the caller's decision, not a degradation
+    except Exception as e:
+        logger.warning("%s failed (%s); continuing without it", what, type(e).__name__)
+        return fallback
 
 
 class ListingPayload(BaseModel):
-    url: str = Field(..., description="Original listing URL — used to deduplicate")
-    platform: str = Field(..., description="'craigslist' or 'cars_com'")
-    title: str = Field(..., description="Full listing title, e.g. '2018 Honda Civic LX'")
+    url: str = Field(..., max_length=2000, description="Original listing URL — used to deduplicate")
+    platform: Literal["craigslist", "cars_com"]
+    title: str = Field(
+        ..., max_length=300, description="Full listing title, e.g. '2018 Honda Civic LX'"
+    )
     price: float = Field(..., gt=0, description="Asking price in USD")
     year: int = Field(..., ge=1900, le=2100, description="Model year")
-    make: str = Field(..., description="Manufacturer, e.g. 'Honda'")
-    model: str = Field(..., description="Model name, e.g. 'Civic'")
+    make: str = Field(..., max_length=60, description="Manufacturer, e.g. 'Honda'")
+    model: str = Field(..., max_length=60, description="Model name, e.g. 'Civic'")
     mileage: int = Field(..., ge=0, description="Odometer reading in miles")
-    description: str = Field(..., description="Full listing description text")
+    description: str = Field(..., max_length=10_000, description="Full listing description text")
     days_on_market: int = Field(default=0, ge=0, description="Days since listing was posted")
     user_monthly_miles: float = Field(
         default=1200.0, description="User's estimated monthly mileage"
     )
     user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
+
+    @field_validator("url")
+    @classmethod
+    def _listing_host(cls, v: str) -> str:
+        # Only real listing sites: the URL is stored, hashed and later rendered as a link.
+        u = urlparse(v)
+        host = u.hostname or ""
+        if u.scheme != "https" or not any(
+            host == d or host.endswith("." + d) for d in LISTING_HOSTS
+        ):
+            raise ValueError("url must be an https craigslist.org or cars.com listing")
+        return v
 
 
 @dataclass
@@ -54,9 +87,8 @@ def _fresh(scores: ScoreRecord | None) -> bool:
     if scores is None or scores.scored_at is None:
         return False  # includes a listing whose scoring crashed half way: score it again
     inputs = (scores.score_components_json or {}).get("inputs", {})
-    if inputs.get("nhtsa_available") is False:
-        return False  # scored with safety data missing: try again rather than serve it for a day
-    return datetime.now(UTC) - scores.scored_at < CACHE_TTL
+    degraded = inputs.get("nhtsa_available") is False
+    return datetime.now(UTC) - scores.scored_at < (DEGRADED_TTL if degraded else CACHE_TTL)
 
 
 @dataclass
@@ -101,7 +133,11 @@ class Analyzer:
             mpg,
             gas,
         ) = await asyncio.gather(
-            self.llm.extract_features(listing.description, endpoint=EP, user_id=user_id),
+            _degrade(
+                self.llm.extract_features(listing.description, endpoint=EP, user_id=user_id),
+                ExtractionResult(),
+                "feature extraction",
+            ),
             self.nhtsa.get_complaint_count(listing.make, listing.model, listing.year),
             self.nhtsa.get_recalls(listing.make, listing.model, listing.year),
             self.comps.get_comp_set(listing.make, listing.model, listing.year),
@@ -109,7 +145,9 @@ class Analyzer:
             self.fuel.mpg(listing.make, listing.model, listing.year),
             self.fuel.gas_price(zip_code),
         )
-        signals = await self._reliability_signals(listing, user_id)
+        signals = await _degrade(
+            self._reliability_signals(listing, user_id), None, "reliability signals"
+        )
         reliability = (
             reliability_subscore(signals, complaint_count or 0) if signals is not None else None
         )

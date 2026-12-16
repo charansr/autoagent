@@ -8,7 +8,7 @@ import { band } from "@autoagent/shared/scoreBand";
 import { reduce, type CopilotState } from "@autoagent/shared/useCopilot";
 
 const listing = {
-  url: "https://www.craigslist.org/view/d/x/1", platform: "craigslist", title: "2013 Toyota Camry LE",
+  url: "https://www.craigslist.org/view/d/x/1", platform: "craigslist" as const, title: "2013 Toyota Camry LE",
   price: 9500, year: 2013, make: "Toyota", model: "Camry", mileage: 122000, description: "d", days_on_market: 1,
 }; // fmt: skip
 const scrape: ScrapeResult = { ok: true, listing };
@@ -83,6 +83,17 @@ describe("sidebar", () => {
     expect(send).toHaveBeenCalledWith({ type: "api", method: "POST", path: "/api/v1/auth/onboard", body: { email: "a@b.c" } });
   });
 
+  it("shows an offline error with a working Retry when the worker channel rejects", async () => {
+    let dead = true;
+    const routes = happy();
+    mockWorker({ ...routes, "POST /api/v1/analyze": (m) => (dead ? Promise.reject(new Error("context invalidated")) : routes["POST /api/v1/analyze"]!(m)) });
+    render(<App scrape={scrape} />);
+    expect(await screen.findByText(/Can't reach the AutoAgent server/)).toBeInTheDocument();
+    dead = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("82")).toBeInTheDocument();
+  });
+
   it("shows 'unable to read' for an unreadable page without calling the API", () => {
     const send = mockWorker({});
     render(<App scrape={{ ok: false, reason: "price not found" }} />);
@@ -99,6 +110,14 @@ describe("sidebar", () => {
     mockWorker({ ...happy(), "POST /api/v1/analyze": () => failure });
     render(<App scrape={scrape} />);
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it("shows an error with Retry (not a stuck spinner) when explain rejects", async () => {
+    mockWorker({ ...happy(), "POST /api/v1/listings/L1/explain": () => Promise.reject(new Error("channel closed")) });
+    render(<App scrape={scrape} />);
+    await userEvent.click(await screen.findByText("Why these scores?"));
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText("Explaining…")).not.toBeInTheDocument();
   });
 
   it("explains on demand, shows a cached explanation immediately", async () => {
@@ -165,7 +184,7 @@ describe("copilot reducer", () => {
 describe("copilot drawer", () => {
   it("sends over a port, renders streamed events, and posts feedback", async () => {
     let onMessage: (e: ChatEvent) => void = () => {};
-    const port = { postMessage: vi.fn(), disconnect: vi.fn(), onMessage: { addListener: (f: typeof onMessage) => (onMessage = f) } };
+    const port = { postMessage: vi.fn(), disconnect: vi.fn(), onDisconnect: { addListener: vi.fn() }, onMessage: { addListener: (f: typeof onMessage) => (onMessage = f) } };
     const sendMessage = mockWorker(happy());
     vi.stubGlobal("chrome", { runtime: { sendMessage, connect: vi.fn(() => port) } });
     render(<App scrape={scrape} />);

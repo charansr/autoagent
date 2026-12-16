@@ -14,4 +14,9 @@ COPY alembic.ini .
 ENV PYTHONUNBUFFERED=1
 USER app
 # Railway sets PORT.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+# FORWARDED_ALLOW_IPS: which peers uvicorn trusts for X-Forwarded-For (the per-IP rate limit reads
+# it). '*' lets any client spoof the header and dodge the limit, so the default is loopback only.
+# Behind Railway or any platform proxy, set it to the proxy's address range; use '*' only when the
+# container is reachable solely through that trusted proxy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["python", "-c", "import os,urllib.request as u; u.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT', '8000'), timeout=4)"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=\"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]
