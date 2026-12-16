@@ -1,7 +1,10 @@
+import logging
 import time
 from dataclasses import dataclass, field
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 # Base URLs for the two separate NHTSA APIs.
 # vPIC (Vehicle Product Information Catalog) handles VIN decoding.
@@ -76,7 +79,8 @@ class NHTSAClient:
             )
             response.raise_for_status()
             count = len(response.json().get("results", []))
-        except Exception:
+        except Exception as e:
+            logger.warning("NHTSA complaint count failed (%s)", type(e).__name__)
             return None
         self._count_cache[key] = (time.monotonic(), count)
         return count
@@ -116,7 +120,8 @@ class NHTSAClient:
                 vehicle_class=decoded.get("Body Class") or None,
             )
 
-        except (httpx.TimeoutException, httpx.HTTPStatusError, Exception):
+        except Exception as e:  # graceful by design; log the type only
+            logger.warning("NHTSA VIN decode failed (%s)", type(e).__name__)
             # Return a degraded object rather than crashing.
             # The scoring engine checks decoded=False and marks
             # the score "estimated (no VIN data)".
@@ -155,7 +160,8 @@ class NHTSAClient:
                 for r in results
             ]
 
-        except (httpx.TimeoutException, httpx.HTTPStatusError, Exception):
+        except Exception as e:  # graceful by design; log the type only
+            logger.warning("NHTSA complaints failed (%s)", type(e).__name__)
             # Empty list = no complaint data available.
             # The Risk Score complaint sub-score will be excluded and
             # its weight redistributed to the remaining sub-scores.
@@ -187,7 +193,8 @@ class NHTSAClient:
                 data_available=True,
             )
 
-        except (httpx.TimeoutException, httpx.HTTPStatusError, Exception):
+        except Exception as e:  # graceful by design; log the type only
+            logger.warning("NHTSA recalls failed (%s)", type(e).__name__)
             return VinReport(
                 vin_or_ymm=f"{make}/{model}/{year}",
                 data_available=False,

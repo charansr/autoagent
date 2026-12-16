@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.clients.fuel import EPA_MPG, EPA_MPG_DEFAULT
+from app.clients.fuel import fallback_mpg
 from app.services import listing_actions
 from app.services.retriever import ListingRetriever
 from scoring.cost import monthly_cost
@@ -82,7 +82,9 @@ class QueryArgs(BaseModel):
 
 
 class TextArgs(BaseModel):
-    text: str = Field(min_length=1, description="Listing or seller text to extract facts from")
+    text: str = Field(
+        min_length=1, max_length=10_000, description="Listing or seller text to extract facts from"
+    )
 
 
 class CostArgs(BaseModel):
@@ -161,7 +163,7 @@ async def cost_estimator(a: CostArgs, ctx: ToolContext):
     l = ctx.listing  # noqa: E741
     r = monthly_cost(
         listing_price=l.price,
-        epa_combined_mpg=EPA_MPG.get((l.make, l.model), EPA_MPG_DEFAULT),
+        epa_combined_mpg=fallback_mpg(l.make, l.model),
         vehicle_year=l.year,
         vehicle_class=None,
         make=l.make,

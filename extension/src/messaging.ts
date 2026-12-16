@@ -33,12 +33,30 @@ export function api<T>(method: Method, path: string, body?: unknown): Promise<Ap
 export const workerTransport: Transport = {
   call: api,
   chat(start: ChatStart, emit: (e: ChatEvent) => void) {
-    const port = chrome.runtime.connect({ name: CHAT_PORT });
+    let finished = false;
+    const lost = () => {
+      if (!finished) emit({ event: "error", data: { message: "Connection lost" } });
+      finished = true;
+    };
+    let port: chrome.runtime.Port;
+    try {
+      port = chrome.runtime.connect({ name: CHAT_PORT });
+    } catch {
+      lost(); // extension context invalidated
+      return () => {};
+    }
     port.onMessage.addListener((e: ChatEvent) => {
       emit(e);
-      if (e.event === "done" || e.event === "error" || e.event === "http_error") port.disconnect();
+      if (e.event === "done" || e.event === "error" || e.event === "http_error") {
+        finished = true;
+        port.disconnect();
+      }
     });
+    port.onDisconnect.addListener(lost); // worker restarted or died mid-stream
     port.postMessage(start);
-    return () => port.disconnect();
+    return () => {
+      finished = true;
+      port.disconnect();
+    };
   },
 };

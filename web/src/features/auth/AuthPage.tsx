@@ -19,14 +19,19 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
     const password = String(f.get("password"));
     setBusy(true);
     setError(null);
-    if (signup) {
-      const r = await session.signup(email, password);
-      if ("error" in r) setError(r.error);
-      else setSent(r.needsConfirmation);
-    } else {
-      setError(await session.login(email, password));
+    try {
+      if (signup) {
+        const r = await session.signup(email, password);
+        if ("error" in r) setError(r.error);
+        else setSent(r.needsConfirmation);
+      } else {
+        setError(await session.login(email, password));
+      }
+    } catch {
+      setError("Something went wrong, please try again.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (

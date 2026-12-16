@@ -1,7 +1,7 @@
+import time
 from contextlib import asynccontextmanager
 
 import asyncpg
-import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -11,6 +11,7 @@ from slowapi.errors import RateLimitExceeded
 from app.clients.fuel import FuelClient
 from app.clients.nhtsa import NHTSAClient
 from app.config import get_settings
+from app.dependencies import fetch_jwks
 from app.limiter import limiter
 from app.repositories.usage_repository import UsageRepository
 from app.routes.actions import router as actions_router
@@ -31,10 +32,9 @@ from app.services.llm import LLMService
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
-    app.state.pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL)
-    async with httpx.AsyncClient() as client:
-        response = await client.get(settings.jwks_url)
-        app.state.jwks = response.json()
+    app.state.pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL, command_timeout=30)
+    app.state.jwks = fetch_jwks(settings.jwks_url)  # raises: no keys means no auth, fail loudly
+    app.state.jwks_fetched_at = time.monotonic()
     app.state.nhtsa = NHTSAClient()
     app.state.fuel = FuelClient(settings.EIA_API_KEY)
     app.state.counters = make_counters(settings.REDIS_URL)

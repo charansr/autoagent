@@ -27,6 +27,13 @@ EPA_MPG: dict[tuple[str, str], float] = {
     ("Chevrolet", "Corvette"): 19.0,
 }
 EPA_MPG_DEFAULT = 25.0
+MPG_RETRY_AFTER = 600  # seconds to leave fueleconomy.gov alone after a failed lookup
+
+
+def fallback_mpg(make: str, model: str) -> float:
+    lookup = {(m.lower(), n.lower()): v for (m, n), v in EPA_MPG.items()}
+    return lookup.get((make.lower(), model.lower()), EPA_MPG_DEFAULT)
+
 
 # EIA publishes weekly regular-gas prices for these states only; everyone else gets the estimate.
 STATE_ZIPS: dict[str, tuple[tuple[int, int], ...]] = {
@@ -68,6 +75,7 @@ class FuelClient:
         self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(5.0))
         # ponytail: per-process cache; move to Redis if several API replicas hammer these sites
         self._cache: dict[tuple, tuple[float, float]] = {}
+        self._failed: dict[tuple, float] = {}  # negative cache: an outage costs one timeout
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -85,6 +93,9 @@ class FuelClient:
         key = ("mpg", make.lower(), model.lower(), year)
         if (hit := self._cached(key, MPG_TTL)) is not None:
             return hit
+        failed_at = self._failed.get(key)
+        if failed_at is not None and time.monotonic() - failed_at < MPG_RETRY_AFTER:
+            return fallback_mpg(make, model)
         try:
             models = _items(await self._get(f"{MPG_BASE}/menu/model", year=year, make=make))
             # Their names carry body and drive suffixes ("Civic 4Dr"), so match on the start.
@@ -95,7 +106,8 @@ class FuelClient:
             value = float((await self._get(f"{MPG_BASE}/{int(options[0]['value'])}"))["comb08"])
         except Exception as e:
             logger.info("MPG lookup failed for %s %s %s: %s", year, make, model, type(e).__name__)
-            return EPA_MPG.get((make, model), EPA_MPG_DEFAULT)
+            self._failed[key] = time.monotonic()
+            return fallback_mpg(make, model)
         self._cache[key] = (time.monotonic(), value)
         return value
 
