@@ -85,6 +85,22 @@ describe("auth", () => {
   });
 });
 
+describe("refresh failures", () => {
+  it.each([[() => json({}, 500)], [() => json({}, 429)], [() => Promise.reject(new TypeError("offline"))]])(
+    "keeps the session on a transient failure (%#)",
+    async (res) => {
+      const { auth, store } = setup(session({ expires_at: 1000 }), vi.fn(async () => res()) as never);
+      expect(await auth.accessToken()).toBeNull();
+      expect(store.peek()).not.toBeNull();
+    },
+  );
+  it("signs out on 401", async () => {
+    const { auth, store } = setup(session({ expires_at: 1000 }), vi.fn(async () => json({}, 401)) as never);
+    expect(await auth.accessToken()).toBeNull();
+    expect(store.peek()).toBeNull();
+  });
+});
+
 describe("auth network failures", () => {
   const down = vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")));
   it("login and signup return an error result instead of throwing", async () => {
@@ -134,7 +150,7 @@ describe("api", () => {
     [json({ error: "Rate limit exceeded: 10 per 1 hour" }, 429), 429, "Rate limit exceeded: 10 per 1 hour", undefined],
     [json({ detail: "Listing not found" }, 404), 404, "Listing not found", undefined],
   ])("flattens error bodies (%#)", async (res, status, error, resetAt) => {
-    const { api } = setup(live, vi.fn(async () => res) as never);
+    const { api } = setup(live, vi.fn(async () => res()) as never);
     expect(await api.call({ type: "api", method: "POST", path: "/api/v1/analyze" })).toEqual({ ok: false, status, error, resetAt });
   });
 
