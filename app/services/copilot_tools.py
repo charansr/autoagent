@@ -82,7 +82,9 @@ class QueryArgs(BaseModel):
 
 
 class TextArgs(BaseModel):
-    text: str = Field(min_length=1, description="Listing or seller text to extract facts from")
+    text: str = Field(
+        min_length=1, max_length=10_000, description="Listing or seller text to extract facts from"
+    )
 
 
 class CostArgs(BaseModel):

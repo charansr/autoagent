@@ -233,7 +233,7 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
 
     c.app.dependency_overrides[deps.get_user_repo] = NoProfile
     payload = {
-        "url": "u", "platform": "craigslist", "title": "t", "price": 1, "year": 2018,
+        "url": "https://sfbay.craigslist.org/u", "platform": "craigslist", "title": "t", "price": 1, "year": 2018,
         "make": "Honda", "model": "Civic", "mileage": 1, "description": "d",
     }  # fmt: skip
 
@@ -341,3 +341,20 @@ def test_quota_lists_this_users_daily_limits():
         "Seller drafts": 20,
         "Copilot messages (last 24 hours)": 150,
     }
+
+
+def test_openai_client_has_bounded_timeout_and_retries():
+    svc = LLMService(make_settings(LLM_TIMEOUT_S=7), FakeUsage())
+    client = svc._client
+    assert client.max_retries == 1
+    assert client.timeout.read == 7 and client.timeout.connect == 5
+
+
+def test_cached_explanation_is_served_when_budget_is_exhausted():
+    from app.routes.explain import router as explain_router
+
+    c = client(FakeUsage([(datetime.now(UTC), 99.0)]))
+    c.app.include_router(explain_router)
+    c.app.dependency_overrides[deps.get_llm_service] = lambda: None  # cached path never uses it
+    r = c.post("/api/v1/listings/l1/explain")
+    assert r.status_code == 200 and r.json()["cached"] is True

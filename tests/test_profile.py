@@ -32,7 +32,8 @@ class FakeUsers:
         return self.rows[user_id]
 
     async def create(self, **kw):
-        if kw["user_id"] in self.rows:
+        # Like the real ON CONFLICT DO NOTHING: an id or email clash returns None.
+        if kw["user_id"] in self.rows or any(r.email == kw["email"] for r in self.rows.values()):
             return None
         return await self.upsert(**kw)
 
@@ -78,3 +79,32 @@ def test_put_me_conflicting_email_is_409():
     client(users).put("/api/v1/auth/me", json={})
     other = client(users, {"sub": "u2", "email": "real@example.com"})
     assert other.put("/api/v1/auth/me", json={}).status_code == 409
+
+
+def test_onboard_validates_like_the_profile_endpoint():
+    c = client(FakeUsers())
+    for bad in ({"zip_code": "abc"}, {"age_bracket": "12-17"}):
+        r = c.post("/api/v1/auth/onboard", json={"email": "a@example.com", **bad})
+        assert r.status_code == 422
+
+
+def test_onboard_twice_is_not_reported_as_an_email_clash():
+    c = client(FakeUsers())
+    c.post("/api/v1/auth/onboard", json={"email": "a@example.com"})
+    body = c.post("/api/v1/auth/onboard", json={"email": "a@example.com"}).json()
+    assert body["created"] is False and "Email" not in body["detail"]
+    assert body["user_id"] == "u1"
+
+
+def test_onboard_with_someone_elses_email_says_so():
+    users = FakeUsers()
+    client(users).put("/api/v1/auth/me", json={})
+    other = client(users, {"sub": "u2", "email": "real@example.com"})
+    body = other.post("/api/v1/auth/onboard", json={"email": "real@example.com"})
+    assert body.json()["detail"] == "Email already registered"
+
+
+def test_put_me_without_email_in_token_is_400_not_500():
+    c = client(FakeUsers(), {"sub": "u1"})
+    r = c.put("/api/v1/auth/me", json={})
+    assert r.status_code == 400 and "email" in r.json()["detail"]
