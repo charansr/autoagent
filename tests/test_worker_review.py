@@ -75,3 +75,36 @@ def test_smtp_starttls_verifies_the_certificate(monkeypatch):
     monkeypatch.setattr(email.smtplib, "SMTP", FakeSMTP)
     email.Mailer("h", 587, "u", "p", "me@x.com").send("a@x.com", "s", "b")
     assert isinstance(seen["context"], ssl.SSLContext)
+
+
+def test_newlines_in_a_scraped_title_do_not_break_the_alert(monkeypatch):
+    import asyncio
+    from email.message import EmailMessage
+
+    from tests.test_proactive import ITEM
+
+    item = {**ITEM, "title": "2016 Honda Civic\r\nBcc: x@evil.com"}
+    payload = worker.normalize(item, search())
+    assert "\n" not in payload.title and "\r" not in payload.title
+
+    sent = []
+    alert = SimpleNamespace(
+        email="a@x.com", title="line1\r\nline2", price=9500.0, deal_score=70, risk_score=80,
+        listing_id="l", url="https://x",
+    )  # fmt: skip
+
+    class Alerts:
+        async def claim(self, _):
+            return alert
+
+    class Mailer:
+        def send(self, to, subject, body):
+            sent.append(subject)
+            EmailMessage()["Subject"] = subject  # raises ValueError on CR/LF
+
+    ctx = SimpleNamespace(
+        alerts=Alerts(), mailer=Mailer(), settings=SimpleNamespace(WEB_URL="https://w")
+    )
+    monkeypatch.setattr(worker, "run", lambda job: asyncio.run(job(ctx)))
+    worker.send_alert.run("a1")
+    assert sent and "\n" not in sent[0] and "\r" not in sent[0]

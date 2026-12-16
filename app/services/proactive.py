@@ -116,7 +116,7 @@ def _days_since(listed_at) -> int:
 def normalize(item: dict, s: Search) -> ListingPayload | None:
     """Scraper output is untrusted. Anything that isn't clearly the searched car, with a price
     and mileage, is dropped rather than scored on guesses."""
-    title = str(item.get("title") or "")
+    title = " ".join(str(item.get("title") or "").split())  # no CR/LF: it ends up in a header
     named = f"{item.get('make', '')} {item.get('model', '')} {title}".lower()
     price, year = _number(item.get("price")), _number(item.get("year"))
     mileage, url = _number(item.get("mileage")), str(item.get("url") or "")
