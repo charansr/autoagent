@@ -10,7 +10,14 @@ const KEY = "autoagent.session";
 // ponytail: localStorage keeps you signed in across tabs, at the price of being readable by any
 // script on this origin (we load none from third parties). HttpOnly cookies need a server of our own.
 const store: SessionStore = {
-  get: async () => JSON.parse(localStorage.getItem(KEY) ?? "null") as Session | null,
+  get: async () => {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) ?? "null") as Session | null;
+    } catch {
+      localStorage.removeItem(KEY); // corrupt entry: treat as signed out
+      return null;
+    }
+  },
   set: async (s) => (s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY)),
 };
 
