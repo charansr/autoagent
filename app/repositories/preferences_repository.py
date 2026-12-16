@@ -48,21 +48,23 @@ class PreferencesRepository:
         self._pool = pool
 
     async def create(self, user_id: str, values: dict, limit: int) -> Preference | None:
-        """None when the user already has `limit` searches. The count and insert are one
-        statement, so two quick clicks can't both slip under the limit by much."""
+        """None when the user already has `limit` searches. A per-user advisory lock serialises
+        the count and insert, so two quick clicks can't both slip under the limit."""
         placeholders = ", ".join(f"${i}" for i in range(2, len(FIELDS) + 2))
-        new_id = await self._pool.fetchval(
-            f"""
-            INSERT INTO user_preferences (user_id, {", ".join(FIELDS)})
-            SELECT $1::uuid, {placeholders}
-            WHERE (SELECT count(*) FROM user_preferences WHERE user_id = $1::uuid)
-                  < ${len(FIELDS) + 2}::int
-            RETURNING id
-            """,
-            user_id,
-            *(values[f] for f in FIELDS),
-            limit,
-        )
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", user_id)
+            new_id = await conn.fetchval(
+                f"""
+                INSERT INTO user_preferences (user_id, {", ".join(FIELDS)})
+                SELECT $1::uuid, {placeholders}
+                WHERE (SELECT count(*) FROM user_preferences WHERE user_id = $1::uuid)
+                      < ${len(FIELDS) + 2}::int
+                RETURNING id
+                """,
+                user_id,
+                *(values[f] for f in FIELDS),
+                limit,
+            )
         if new_id is None:
             return None
         return Preference(**await self._pool.fetchrow(f"{SELECT} WHERE p.id = $1", new_id))

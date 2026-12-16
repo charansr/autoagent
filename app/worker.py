@@ -62,7 +62,9 @@ celery.conf.update(
 
 
 async def build_context(settings: Settings) -> SimpleNamespace:
-    pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL, min_size=1, max_size=4)
+    pool = await asyncpg.create_pool(
+        dsn=settings.DATABASE_URL, min_size=1, max_size=4, command_timeout=30
+    )
     usage = Budget(UsageRepository(pool), make_counters(settings.REDIS_URL))
     analyzer = Analyzer(
         listings=ListingRepository(pool),

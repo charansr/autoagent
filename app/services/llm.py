@@ -2,6 +2,7 @@ import logging
 import re
 from collections.abc import AsyncIterator
 
+import httpx
 from langsmith.wrappers import wrap_openai
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, field_validator
@@ -134,7 +135,13 @@ class LLMService:
         # Tracing only activates when LANGCHAIN_TRACING_V2=true is set in .env.
         # If the env var is absent, wrap_openai is a no-op — the client works
         # normally with no tracing overhead.
-        self._client = wrap_openai(AsyncOpenAI(api_key=settings.OPENAI_API_KEY))
+        self._client = wrap_openai(
+            AsyncOpenAI(
+                api_key=settings.OPENAI_API_KEY,
+                timeout=httpx.Timeout(settings.LLM_TIMEOUT_S, connect=5),
+                max_retries=1,  # SDK default is 2; each retry multiplies the worst-case wait
+            )
+        )
 
     async def _log_usage(self, response, model: str, endpoint: str, user_id: str | None) -> None:
         # Never fail a request that already paid for its LLM call because bookkeeping broke.

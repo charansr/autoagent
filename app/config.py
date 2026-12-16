@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     LLM_MODEL_FULL: str = "gpt-5-nano"  # copilot, comparisons
     EMBEDDING_MODEL: str = "text-embedding-3-small"  # 1536 dims; must match the corpus
 
+    LLM_TIMEOUT_S: float = 30  # per OpenAI request; the SDK default is 600s
     DAILY_LLM_BUDGET_USD: float = 5.0
     # Free key from eia.gov/opendata; without it fuel cost uses a national estimate.
     EIA_API_KEY: str | None = None
