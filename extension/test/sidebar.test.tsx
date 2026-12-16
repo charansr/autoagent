@@ -112,6 +112,14 @@ describe("sidebar", () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
+  it("shows an error with Retry (not a stuck spinner) when explain rejects", async () => {
+    mockWorker({ ...happy(), "POST /api/v1/listings/L1/explain": () => Promise.reject(new Error("channel closed")) });
+    render(<App scrape={scrape} />);
+    await userEvent.click(await screen.findByText("Why these scores?"));
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText("Explaining…")).not.toBeInTheDocument();
+  });
+
   it("explains on demand, shows a cached explanation immediately", async () => {
     mockWorker({ ...happy(), "POST /api/v1/listings/L1/explain": () => ok({ cached: false, explanation: { narrative: "Para one.\n\nPara two." } }) });
     render(<App scrape={scrape} />);
