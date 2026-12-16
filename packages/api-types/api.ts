@@ -454,9 +454,9 @@ export interface components {
             url: string;
             /**
              * Platform
-             * @description 'craigslist' or 'cars_com'
+             * @enum {string}
              */
-            platform: string;
+            platform: "craigslist" | "cars_com";
             /**
              * Title
              * @description Full listing title, e.g. '2018 Honda Civic LX'
@@ -690,29 +690,23 @@ export interface components {
              */
             goal: string;
         };
-        /** UserPayload */
+        /**
+         * UserPayload
+         * @description Same validated profile fields as PUT /auth/me, plus the email.
+         */
         UserPayload: {
+            /** Zip Code */
+            zip_code?: string | null;
+            /** Age Bracket */
+            age_bracket?: ("18-24" | "25-34" | "35-44" | "45-54" | "55-64" | "65+") | null;
+            /** Monthly Mileage Est */
+            monthly_mileage_est?: number | null;
             /**
              * Email
              * Format: email
              * @description User's email address — must be unique
              */
             email: string;
-            /**
-             * Zip Code
-             * @description User's ZIP code for regional pricing context
-             */
-            zip_code?: string | null;
-            /**
-             * Age Bracket
-             * @description Age range, e.g. '25-34'
-             */
-            age_bracket?: string | null;
-            /**
-             * Monthly Mileage Est
-             * @description Estimated miles driven per month
-             */
-            monthly_mileage_est?: number | null;
         };
         /** UserProfile */
         UserProfile: {
