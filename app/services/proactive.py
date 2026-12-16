@@ -97,11 +97,8 @@ def search_url(platform: str, s: Search) -> str:
 
 
 def _number(value) -> float | None:
-    digits = re.sub(r"[^0-9.]", "", str(value or ""))
-    try:
-        return float(digits)
-    except ValueError:
-        return None
+    match = re.search(r"\d[\d,]*\.?\d*", str(value or ""))  # first number: a range is not one
+    return float(match.group().replace(",", "")) if match else None
 
 
 def _days_since(listed_at) -> int:
