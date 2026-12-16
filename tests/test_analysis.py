@@ -176,3 +176,16 @@ async def test_budget_is_only_checked_when_money_is_about_to_be_spent():
     a.scores.row = None
     with pytest.raises(Broke):
         await a.analyze(PAYLOAD, before_spend=gate)
+
+
+async def test_llm_failures_degrade_instead_of_failing_the_analysis():
+    class Down(LLM):
+        async def extract_features(self, text, **kw):
+            raise RuntimeError("boom sk-secret")
+
+        async def embed(self, text, **kw):
+            raise RuntimeError("boom")
+
+    a = analyzer(llm=Down())
+    c = (await a.analyze(PAYLOAD)).scores.score_components_json
+    assert c["risk"]["rag_sub"] is None and c["risk"]["owner_sub"] is None
