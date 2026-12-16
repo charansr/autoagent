@@ -30,7 +30,7 @@ export function createAuth(deps: AuthDeps) {
   // Supabase refresh tokens are single-use: two concurrent refreshes would invalidate each other.
   let refreshing: Promise<Session | null> | null = null;
 
-  async function token(grant: "password" | "refresh_token", body: object): Promise<Session | null | string> {
+  async function token(grant: "password" | "refresh_token", body: object): Promise<Session | { error: string; status: number }> {
     const res = await deps
       .fetch(`${deps.supabaseUrl}/auth/v1/token?grant_type=${grant}`, {
         method: "POST",
@@ -38,9 +38,9 @@ export function createAuth(deps: AuthDeps) {
         body: JSON.stringify(body),
       })
       .catch(() => null);
-    if (!res) return NETWORK_ERROR;
+    if (!res) return { error: NETWORK_ERROR, status: 0 };
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) return json.error_description ?? json.msg ?? "Sign-in failed";
+    if (!res.ok) return { error: json.error_description ?? json.msg ?? "Sign-in failed", status: res.status };
     return toSession(json);
   }
 
@@ -59,9 +59,13 @@ export function createAuth(deps: AuthDeps) {
   async function refresh(current: Session): Promise<Session | null> {
     refreshing ??= (async () => {
       const result = await token("refresh_token", { refresh_token: current.refresh_token });
-      const session = typeof result === "string" ? null : result;
-      await deps.store.set(session); // a failed refresh signs the user out
-      return session;
+      if ("error" in result) {
+        // Only a rejected refresh token signs the user out; 5xx/429/network blips keep the session for next time.
+        if (result.status === 400 || result.status === 401) await deps.store.set(null);
+        return null;
+      }
+      await deps.store.set(result);
+      return result;
     })().finally(() => (refreshing = null));
     return refreshing;
   }
@@ -69,8 +73,8 @@ export function createAuth(deps: AuthDeps) {
   return {
     async login(email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
       const result = await token("password", { email, password });
-      if (typeof result === "string") return { ok: false, error: result };
-      await deps.store.set(result ?? null);
+      if ("error" in result) return { ok: false, error: result.error };
+      await deps.store.set(result);
       return { ok: true };
     },
     /** Creates an account. Supabase returns a session straight away unless the project requires
