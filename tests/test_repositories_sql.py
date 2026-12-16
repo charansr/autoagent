@@ -111,7 +111,7 @@ async def test_analyze_pipeline_runs_on_real_sql_and_rescores_in_place(pool):
         EmbeddingRepository(pool, 0.6), ReliabilityRepository(pool), Fuel(),
     )  # fmt: skip
     payload = ListingPayload(
-        url=f"https://example.test/e2e/{uuid.uuid4()}", platform="craigslist", title="t",
+        url=f"https://sfbay.craigslist.org/e2e/{uuid.uuid4()}", platform="craigslist", title="t",
         price=9000, year=2015, make="ZzPipe", model="M", mileage=80_000, description="d",
     )  # fmt: skip
     first = await analyzer.analyze(payload)
@@ -182,4 +182,35 @@ async def test_preferences_and_alerts_sql(pool):
         await pool.execute("DELETE FROM alerts WHERE user_id = $1::uuid", user_id)
         await pool.execute("DELETE FROM user_preferences WHERE user_id = $1::uuid", user_id)
         await pool.execute("DELETE FROM listings WHERE id = $1::uuid", listing.id)
+        await pool.execute("DELETE FROM users WHERE id = $1::uuid", user_id)
+
+
+async def test_listing_status_default_is_plain_active(pool):
+    # 431a979cc62b created the default as the text "'active'" (quotes included); 0009 fixes it.
+    default = await pool.fetchval(
+        "SELECT column_default FROM information_schema.columns "
+        "WHERE table_name = 'listings' AND column_name = 'status'"
+    )
+    assert default == "'active'::text"
+
+
+async def test_concurrent_preference_creates_respect_the_limit(pool):
+    import asyncio
+
+    from app.repositories.preferences_repository import FIELDS, PreferencesRepository
+
+    user_id = str(uuid.uuid4())
+    await pool.execute(
+        "INSERT INTO users (id, email) VALUES ($1::uuid, $2)", user_id, f"{user_id}@example.test"
+    )
+    values = {**dict.fromkeys(FIELDS), "make": "Honda", "model": "Civic",
+              "radius_miles": 50, "notify_email": True}  # fmt: skip
+    prefs = PreferencesRepository(pool)
+    try:
+        for _ in range(10):  # a race is probabilistic: give it many chances
+            await pool.execute("DELETE FROM user_preferences WHERE user_id = $1::uuid", user_id)
+            made = await asyncio.gather(*(prefs.create(user_id, values, limit=1) for _ in range(2)))
+            assert sum(p is not None for p in made) == 1
+    finally:
+        await pool.execute("DELETE FROM user_preferences WHERE user_id = $1::uuid", user_id)
         await pool.execute("DELETE FROM users WHERE id = $1::uuid", user_id)
