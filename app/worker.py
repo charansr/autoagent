@@ -213,7 +213,7 @@ def send_alert(alert_id: str):
         try:
             ctx.mailer.send(
                 alert.email,
-                f"New match: {alert.title} for ${alert.price:,.0f}",
+                " ".join(f"New match: {alert.title} for ${alert.price:,.0f}".split()),  # header
                 f"{alert.title}\n${alert.price:,.0f}\n\n"
                 f"Deal score {_score(alert.deal_score)}, risk score {_score(alert.risk_score)} "
                 "(both out of 100, higher is better)\n\n"
