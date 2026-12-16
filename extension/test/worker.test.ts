@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "@autoagent/shared/http";
 import { createAuth, type Session } from "@autoagent/shared/auth";
 import { parseSse } from "@autoagent/shared/sse";
@@ -85,6 +85,15 @@ describe("auth", () => {
   });
 });
 
+describe("auth network failures", () => {
+  const down = vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")));
+  it("login and signup return an error result instead of throwing", async () => {
+    const { auth } = setup(null, down as never);
+    expect(await auth.login("a@b.c", "pw")).toMatchObject({ ok: false });
+    expect(await auth.signup("a@b.c", "pw")).toMatchObject({ ok: false });
+  });
+});
+
 describe("api", () => {
   const live = session({ expires_at: 9999 });
 
@@ -144,5 +153,26 @@ describe("api", () => {
     const limited = json({ detail: { error: "chat limit reached", reset_at: "2026-10-12T20:00:00+00:00" } }, 429);
     await setup(live, vi.fn(async () => limited) as never).api.chat({ listingId: "L", message: "hi" }, (e) => err.push(e), new AbortController().signal);
     expect(err).toEqual([{ event: "http_error", data: { status: 429, error: "chat limit reached", resetAt: "2026-10-12T20:00:00+00:00" } }]);
+  });
+});
+
+describe("service worker listeners", () => {
+  async function boot() {
+    vi.resetModules();
+    const l: { msg?: (...a: any[]) => unknown; connect?: (...a: any[]) => unknown } = {}; // eslint-disable-line @typescript-eslint/no-explicit-any
+    vi.stubGlobal("chrome", {
+      runtime: { id: "me", onMessage: { addListener: (f: never) => (l.msg = f) }, onConnect: { addListener: (f: never) => (l.connect = f) } },
+      storage: { session: { get: async () => Promise.reject(new Error("boom")), set: async () => {}, remove: async () => {} } },
+    });
+    await import("../src/background/service_worker");
+    return l;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("replies with an error when a handler throws, instead of never replying", async () => {
+    const l = await boot();
+    const reply = vi.fn();
+    l.msg!({ type: "auth_state" }, { id: "me", url: "chrome-extension://me/popup.html" }, reply);
+    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith({ ok: false, error: "boom" }));
   });
 });
