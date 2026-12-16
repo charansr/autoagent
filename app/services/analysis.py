@@ -24,6 +24,7 @@ from scoring.risk_score import risk_score
 RELIABILITY_SOURCES = ("reddit",)
 EP = "/api/v1/analyze"  # llm_usage.endpoint label
 CACHE_TTL = timedelta(hours=24)  # PRD §12.4
+DEGRADED_TTL = timedelta(hours=6)  # scored without NHTSA data: retry later, not on every call
 
 
 class ListingPayload(BaseModel):
@@ -54,9 +55,8 @@ def _fresh(scores: ScoreRecord | None) -> bool:
     if scores is None or scores.scored_at is None:
         return False  # includes a listing whose scoring crashed half way: score it again
     inputs = (scores.score_components_json or {}).get("inputs", {})
-    if inputs.get("nhtsa_available") is False:
-        return False  # scored with safety data missing: try again rather than serve it for a day
-    return datetime.now(UTC) - scores.scored_at < CACHE_TTL
+    degraded = inputs.get("nhtsa_available") is False
+    return datetime.now(UTC) - scores.scored_at < (DEGRADED_TTL if degraded else CACHE_TTL)
 
 
 @dataclass

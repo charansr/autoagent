@@ -145,7 +145,11 @@ async def test_failed_nhtsa_complaints_are_not_read_as_a_clean_record():
     c = (await a.analyze(PAYLOAD)).scores.score_components_json
     assert c["risk"]["complaint_sub"] is None and "complaint" in c["risk"]["excluded"]
     assert c["inputs"]["nhtsa_available"] is False
-    assert (await a.analyze(PAYLOAD)).cached is False  # incomplete results are retried
+    # Degraded scorecards are served for 6h (not retried every call): an NHTSA outage must not
+    # re-spend LLM money on every listing. After that they are rescored.
+    assert (await a.analyze(PAYLOAD)).cached is True
+    a.scores.row.scored_at = datetime.now(UTC) - timedelta(hours=7)
+    assert (await a.analyze(PAYLOAD)).cached is False
 
 
 async def test_failed_recall_lookup_is_flagged():
