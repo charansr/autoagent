@@ -264,7 +264,7 @@ def test_stale_explanation_is_hidden_so_the_sidebar_regenerates_it():
 
 
 def test_judge_model_is_priced():
-    assert make_settings().cost_usd("gpt-4.1-nano", 1_000_000, 0) == pytest.approx(0.10)
+    assert make_settings().cost_usd("gpt-4.1-mini", 1_000_000, 0) == pytest.approx(0.40)
 
 
 # --- auth -------------------------------------------------------------------

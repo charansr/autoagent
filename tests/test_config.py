@@ -22,7 +22,7 @@ def test_trailing_slash_on_supabase_url_is_tolerated():
 
 def test_defaults():
     s = make()
-    assert s.LLM_MODEL_MINI == s.LLM_MODEL_FULL == "gpt-5-nano"
+    assert (s.LLM_MODEL_MINI, s.LLM_MODEL_FULL) == ("gpt-4.1-mini", "gpt-5.4-nano")
     assert s.EMBEDDING_MODEL == "text-embedding-3-small"
     assert s.DAILY_LLM_BUDGET_USD == 5.0
     assert s.SIMILARITY_THRESHOLD == 0.60
