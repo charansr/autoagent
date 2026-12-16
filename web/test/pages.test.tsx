@@ -10,6 +10,12 @@ import { fail, fakeTransport, listing, ok, renderAt } from "./fake";
 const quota = { analyze_limit: 10, analyze_remaining: 7, analyze_resets_at: null, spend_today_usd: 0.4, daily_budget_usd: 5, daily: [{ name: "Seller drafts", used: 3, limit: 20 }] };
 
 describe("listing page", () => {
+  it("says when safety records could not be reached", async () => {
+    const down = listing({ score_components: { inputs: { vin_decoded: true, nhtsa_available: false } } });
+    renderAt("/cars/a", "/cars/:id", <ListingPage />, fakeTransport({ "GET /api/v1/listings/a": () => ok(down) }));
+    expect(await screen.findByText(/Federal safety records couldn't be reached/)).toBeInTheDocument();
+  });
+
   it("shows the scorecard, a link to the original, and the copilot", async () => {
     renderAt("/cars/a", "/cars/:id", <ListingPage />, fakeTransport({ "GET /api/v1/listings/a": () => ok(listing()) }));
     expect(await screen.findByText("82")).toBeInTheDocument();
