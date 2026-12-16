@@ -8,7 +8,7 @@ import { band } from "@autoagent/shared/scoreBand";
 import { reduce, type CopilotState } from "@autoagent/shared/useCopilot";
 
 const listing = {
-  url: "https://www.craigslist.org/view/d/x/1", platform: "craigslist", title: "2013 Toyota Camry LE",
+  url: "https://www.craigslist.org/view/d/x/1", platform: "craigslist" as const, title: "2013 Toyota Camry LE",
   price: 9500, year: 2013, make: "Toyota", model: "Camry", mileage: 122000, description: "d", days_on_market: 1,
 }; // fmt: skip
 const scrape: ScrapeResult = { ok: true, listing };
