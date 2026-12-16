@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "@autoagent/shared/http";
 import { createAuth, type Session } from "@autoagent/shared/auth";
 import { parseSse } from "@autoagent/shared/sse";
-import type { ChatEvent } from "../src/messaging";
+import { workerTransport, type ChatEvent } from "../src/messaging";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -174,5 +174,32 @@ describe("service worker listeners", () => {
     const reply = vi.fn();
     l.msg!({ type: "auth_state" }, { id: "me", url: "chrome-extension://me/popup.html" }, reply);
     await vi.waitFor(() => expect(reply).toHaveBeenCalledWith({ ok: false, error: "boom" }));
+  });
+});
+
+describe("workerTransport.chat", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const start = { listingId: "L", message: "hi" };
+
+  it("emits an error when the port disconnects before a terminal event", () => {
+    let onDisconnect!: () => void;
+    const port = {
+      onMessage: { addListener: vi.fn() },
+      onDisconnect: { addListener: (f: () => void) => (onDisconnect = f) },
+      postMessage: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    vi.stubGlobal("chrome", { runtime: { connect: () => port } });
+    const got: ChatEvent[] = [];
+    workerTransport.chat(start, (e) => got.push(e));
+    onDisconnect();
+    expect(got).toEqual([{ event: "error", data: { message: "Connection lost" } }]);
+  });
+
+  it("emits an error when connect throws", () => {
+    vi.stubGlobal("chrome", { runtime: { connect: () => { throw new Error("context invalidated"); } } });
+    const got: ChatEvent[] = [];
+    workerTransport.chat(start, (e) => got.push(e));
+    expect(got).toEqual([{ event: "error", data: { message: "Connection lost" } }]);
   });
 });

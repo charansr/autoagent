@@ -176,7 +176,7 @@ describe("copilot reducer", () => {
 describe("copilot drawer", () => {
   it("sends over a port, renders streamed events, and posts feedback", async () => {
     let onMessage: (e: ChatEvent) => void = () => {};
-    const port = { postMessage: vi.fn(), disconnect: vi.fn(), onMessage: { addListener: (f: typeof onMessage) => (onMessage = f) } };
+    const port = { postMessage: vi.fn(), disconnect: vi.fn(), onDisconnect: { addListener: vi.fn() }, onMessage: { addListener: (f: typeof onMessage) => (onMessage = f) } };
     const sendMessage = mockWorker(happy());
     vi.stubGlobal("chrome", { runtime: { sendMessage, connect: vi.fn(() => port) } });
     render(<App scrape={scrape} />);
