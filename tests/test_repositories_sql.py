@@ -183,3 +183,12 @@ async def test_preferences_and_alerts_sql(pool):
         await pool.execute("DELETE FROM user_preferences WHERE user_id = $1::uuid", user_id)
         await pool.execute("DELETE FROM listings WHERE id = $1::uuid", listing.id)
         await pool.execute("DELETE FROM users WHERE id = $1::uuid", user_id)
+
+
+async def test_listing_status_default_is_plain_active(pool):
+    # 431a979cc62b created the default as the text "'active'" (quotes included); 0009 fixes it.
+    default = await pool.fetchval(
+        "SELECT column_default FROM information_schema.columns "
+        "WHERE table_name = 'listings' AND column_name = 'status'"
+    )
+    assert default == "'active'::text"
