@@ -1,6 +1,6 @@
 # PROGRESS
 
-Status: Phases 0–6 merged to `main`. Phase 7 in progress.
+Status: Phases 0–8 merged to `main`; nothing deployed. Remaining items need the owner (README, DEPLOY.md, "Open" under Phases 7-8).
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
@@ -134,6 +134,7 @@ Branch `phase-0-hygiene`; one PR per item, merged into it.
 - Distinguish "NHTSA failed" from "NHTSA returned nothing" so errors don't read as clean history.
 
 ## Phases 7-8 (CI, eval, review fixes, deploy configs)
+- **Final verification (2026-12-16):** `make verify` passed: ruff/eslint/tsc clean, 264 pytest, 85 extension + 28 web vitest, generated types fresh, 10 real-SQL tests, 12 extension e2e, 4 web e2e.
 - **Built:** 50-case scoring regression set plus direction checks, 50-question RAG golden set, weekly eval digest and copilot faithfulness sampler, CI (6 jobs) and nightly eval workflow, four-reviewer triage and fixes (merged via parallel worktrees), vercel.json, extension zip target, DEPLOY.md, README, docs/DECISIONS.md.
 - **Found by live run:** OpenAI retired `gpt-5-nano` and `gpt-4.1-nano`; every LLM call and the RAGAS gate failed (RAGAS returned NaN, not a loud error). Defaults moved to `gpt-4.1-mini` / `gpt-5.4-nano`; judge `gpt-4.1-mini`.
 - **Eval:** RAGAS context_recall 0.707 / precision 0.808 on 50 questions (gate 0.70, unchanged). Original 20: 0.758. The 30 new questions are unreviewed.
