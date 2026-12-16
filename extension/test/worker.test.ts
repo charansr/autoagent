@@ -193,6 +193,35 @@ describe("service worker listeners", () => {
   }
   afterEach(() => vi.unstubAllGlobals());
 
+  const popup = { id: "me", url: "chrome-extension://me/popup.html" };
+  const content = { id: "me", url: "https://www.cars.com/vehicledetail/1" };
+
+  it("ignores messages from other extensions", async () => {
+    const l = await boot();
+    const reply = vi.fn();
+    expect(l.msg!({ type: "auth_state" }, { id: "other", url: "chrome-extension://other/x.html" }, reply)).toBeFalsy();
+    expect(reply).not.toHaveBeenCalled();
+  });
+
+  it("lets only extension pages log in or out, not content scripts", async () => {
+    const l = await boot();
+    for (const type of ["login", "logout"]) {
+      const reply = vi.fn();
+      l.msg!({ type, email: "a", password: "b" }, content, reply);
+      await vi.waitFor(() => expect(reply).toHaveBeenCalledWith({ ok: false, error: "Not allowed" }));
+    }
+    const reply = vi.fn();
+    l.msg!({ type: "logout" }, popup, reply);
+    await vi.waitFor(() => expect(reply).toHaveBeenCalledWith(undefined)); // logout ran
+  });
+
+  it("ignores chat ports from other extensions", async () => {
+    const l = await boot();
+    const port = { name: "chat", sender: { id: "other" }, onDisconnect: { addListener: vi.fn() }, onMessage: { addListener: vi.fn() } };
+    l.connect!(port);
+    expect(port.onMessage.addListener).not.toHaveBeenCalled();
+  });
+
   it("replies with an error when a handler throws, instead of never replying", async () => {
     const l = await boot();
     const reply = vi.fn();
