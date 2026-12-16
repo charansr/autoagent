@@ -9,10 +9,11 @@ import statistics
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import urlparse
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.repositories.scores_repository import ScoreRecord
 from app.services.complaints import complaint_baseline
@@ -26,6 +27,7 @@ from scoring.risk_score import risk_score
 # reliable; only discussion sources may feed the reliability sub-score.
 RELIABILITY_SOURCES = ("reddit",)
 EP = "/api/v1/analyze"  # llm_usage.endpoint label
+LISTING_HOSTS = ("craigslist.org", "cars.com")
 CACHE_TTL = timedelta(hours=24)  # PRD §12.4
 logger = logging.getLogger(__name__)
 
@@ -43,20 +45,34 @@ async def _degrade(coro, fallback, what: str):
 
 
 class ListingPayload(BaseModel):
-    url: str = Field(..., description="Original listing URL — used to deduplicate")
-    platform: str = Field(..., description="'craigslist' or 'cars_com'")
-    title: str = Field(..., description="Full listing title, e.g. '2018 Honda Civic LX'")
+    url: str = Field(..., max_length=2000, description="Original listing URL — used to deduplicate")
+    platform: Literal["craigslist", "cars_com"]
+    title: str = Field(
+        ..., max_length=300, description="Full listing title, e.g. '2018 Honda Civic LX'"
+    )
     price: float = Field(..., gt=0, description="Asking price in USD")
     year: int = Field(..., ge=1900, le=2100, description="Model year")
-    make: str = Field(..., description="Manufacturer, e.g. 'Honda'")
-    model: str = Field(..., description="Model name, e.g. 'Civic'")
+    make: str = Field(..., max_length=60, description="Manufacturer, e.g. 'Honda'")
+    model: str = Field(..., max_length=60, description="Model name, e.g. 'Civic'")
     mileage: int = Field(..., ge=0, description="Odometer reading in miles")
-    description: str = Field(..., description="Full listing description text")
+    description: str = Field(..., max_length=10_000, description="Full listing description text")
     days_on_market: int = Field(default=0, ge=0, description="Days since listing was posted")
     user_monthly_miles: float = Field(
         default=1200.0, description="User's estimated monthly mileage"
     )
     user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
+
+    @field_validator("url")
+    @classmethod
+    def _listing_host(cls, v: str) -> str:
+        # Only real listing sites: the URL is stored, hashed and later rendered as a link.
+        u = urlparse(v)
+        host = u.hostname or ""
+        if u.scheme != "https" or not any(
+            host == d or host.endswith("." + d) for d in LISTING_HOSTS
+        ):
+            raise ValueError("url must be an https craigslist.org or cars.com listing")
+        return v
 
 
 @dataclass

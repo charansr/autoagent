@@ -12,7 +12,7 @@ from app.services.analysis import Analyzer, ListingPayload
 from app.services.llm import ExtractionResult
 
 PAYLOAD = ListingPayload(
-    url="https://x.test/1", platform="craigslist", title="2015 Honda Civic", price=9000,
+    url="https://sfbay.craigslist.org/1.html", platform="craigslist", title="2015 Honda Civic", price=9000,
     year=2015, make="Honda", model="Civic", mileage=80_000, description="one owner",
 )  # fmt: skip
 
@@ -189,3 +189,32 @@ async def test_llm_failures_degrade_instead_of_failing_the_analysis():
     a = analyzer(llm=Down())
     c = (await a.analyze(PAYLOAD)).scores.score_components_json
     assert c["risk"]["rag_sub"] is None and c["risk"]["owner_sub"] is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"url": "https://evil.test/1"},
+        {"url": "https://evilcraigslist.org/1"},
+        {"url": "http://sfbay.craigslist.org/1"},
+        {"platform": "ebay"},
+        {"title": "t" * 301},
+        {"make": "m" * 61},
+        {"description": "d" * 10_001},
+        {"url": "https://www.cars.com/" + "a" * 2000},
+    ],
+)
+def test_listing_payload_rejects_unbounded_or_foreign_input(bad):
+    with pytest.raises(ValueError):
+        ListingPayload(**{**PAYLOAD.model_dump(), **bad})
+
+
+def test_listing_payload_accepts_real_hosts():
+    ListingPayload(**{**PAYLOAD.model_dump(), "url": "https://www.cars.com/vehicledetail/x/"})
+
+
+def test_copilot_listing_parser_text_is_bounded():
+    from app.services.copilot_tools import TextArgs
+
+    with pytest.raises(ValueError):
+        TextArgs(text="x" * 10_001)

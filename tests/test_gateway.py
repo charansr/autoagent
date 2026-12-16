@@ -233,7 +233,7 @@ def test_analyze_cache_hit_still_served_when_budget_is_exhausted():
 
     c.app.dependency_overrides[deps.get_user_repo] = NoProfile
     payload = {
-        "url": "u", "platform": "craigslist", "title": "t", "price": 1, "year": 2018,
+        "url": "https://sfbay.craigslist.org/u", "platform": "craigslist", "title": "t", "price": 1, "year": 2018,
         "make": "Honda", "model": "Civic", "mileage": 1, "description": "d",
     }  # fmt: skip
 

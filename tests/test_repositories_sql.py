@@ -111,7 +111,7 @@ async def test_analyze_pipeline_runs_on_real_sql_and_rescores_in_place(pool):
         EmbeddingRepository(pool, 0.6), ReliabilityRepository(pool), Fuel(),
     )  # fmt: skip
     payload = ListingPayload(
-        url=f"https://example.test/e2e/{uuid.uuid4()}", platform="craigslist", title="t",
+        url=f"https://sfbay.craigslist.org/e2e/{uuid.uuid4()}", platform="craigslist", title="t",
         price=9000, year=2015, make="ZzPipe", model="M", mileage=80_000, description="d",
     )  # fmt: skip
     first = await analyzer.analyze(payload)
