@@ -23,6 +23,7 @@ export interface AuthDeps {
 }
 
 const REFRESH_MARGIN_S = 60;
+const NETWORK_ERROR = "Network error, check your connection and try again";
 
 export function createAuth(deps: AuthDeps) {
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
@@ -30,11 +31,14 @@ export function createAuth(deps: AuthDeps) {
   let refreshing: Promise<Session | null> | null = null;
 
   async function token(grant: "password" | "refresh_token", body: object): Promise<Session | null | string> {
-    const res = await deps.fetch(`${deps.supabaseUrl}/auth/v1/token?grant_type=${grant}`, {
-      method: "POST",
-      headers: { apikey: deps.anonKey, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const res = await deps
+      .fetch(`${deps.supabaseUrl}/auth/v1/token?grant_type=${grant}`, {
+        method: "POST",
+        headers: { apikey: deps.anonKey, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      .catch(() => null);
+    if (!res) return NETWORK_ERROR;
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return json.error_description ?? json.msg ?? "Sign-in failed";
     return toSession(json);
@@ -75,11 +79,14 @@ export function createAuth(deps: AuthDeps) {
       email: string,
       password: string,
     ): Promise<{ ok: true; needsConfirmation: boolean } | { ok: false; error: string }> {
-      const res = await deps.fetch(`${deps.supabaseUrl}/auth/v1/signup`, {
-        method: "POST",
-        headers: { apikey: deps.anonKey, "content-type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await deps
+        .fetch(`${deps.supabaseUrl}/auth/v1/signup`, {
+          method: "POST",
+          headers: { apikey: deps.anonKey, "content-type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        })
+        .catch(() => null);
+      if (!res) return { ok: false, error: NETWORK_ERROR };
       const json = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, error: json.error_description ?? json.msg ?? "Sign-up failed" };
       if (!json.access_token) return { ok: true, needsConfirmation: true };

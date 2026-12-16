@@ -24,7 +24,9 @@ chrome.runtime.onMessage.addListener((msg: WorkerRequest, _sender, reply) => {
         return auth.state();
     }
   };
-  void run().then(reply);
+  run()
+    .then(reply)
+    .catch((e: unknown) => reply({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   return true; // keep the channel open for the async reply
 });
 
