@@ -135,6 +135,15 @@ def task(max_retries: int):
     )
 
 
+def _enqueue(task, *args) -> None:
+    """A broker blip here must not retry the parent: that would repeat paid scrapes. The next
+    beat tick picks up what was missed (scoring is cached, alerts are unique)."""
+    try:
+        task.delay(*args)
+    except Exception as e:
+        logger.warning("could not enqueue %s: %s", task.name, type(e).__name__)
+
+
 @task(max_retries=2)
 def scrape_listings():
     async def job(ctx):
@@ -144,7 +153,7 @@ def scrape_listings():
         return plan_searches(await ctx.prefs.active())
 
     for search in run(job):
-        scrape_search.delay(search.as_dict())
+        _enqueue(scrape_search, search.as_dict())
 
 
 @task(max_retries=1)  # every retry is another paid scraper run
@@ -156,7 +165,7 @@ def scrape_search(search: dict):
         return [p for p in (normalize(i, s) for i in items) if p]
 
     for payload in run(job):
-        score_listing.delay(payload.model_dump(), s.preference_ids, s.zip_code)
+        _enqueue(score_listing, payload.model_dump(), s.preference_ids, s.zip_code)
 
 
 class _BudgetSpent(Exception):
@@ -186,7 +195,7 @@ def score_listing(payload: dict, preference_ids: list[str], zip_code: str):
         return to_email
 
     for alert_id in run(job):
-        send_alert.delay(alert_id)
+        _enqueue(send_alert, alert_id)
 
 
 def _today():
