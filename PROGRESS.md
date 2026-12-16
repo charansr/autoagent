@@ -132,3 +132,10 @@ Branch `phase-0-hygiene`; one PR per item, merged into it.
 - Fix `listings.status` default (stored with literal quotes) in a new migration.
 - Make `/analyze` atomic (listing + scores in one transaction) and add a 24h TTL to its cache.
 - Distinguish "NHTSA failed" from "NHTSA returned nothing" so errors don't read as clean history.
+
+## Phases 7-8 (CI, eval, review fixes, deploy configs)
+- **Built:** 50-case scoring regression set plus direction checks, 50-question RAG golden set, weekly eval digest and copilot faithfulness sampler, CI (6 jobs) and nightly eval workflow, four-reviewer triage and fixes (merged via parallel worktrees), vercel.json, extension zip target, DEPLOY.md, README, docs/DECISIONS.md.
+- **Found by live run:** OpenAI retired `gpt-5-nano` and `gpt-4.1-nano`; every LLM call and the RAGAS gate failed (RAGAS returned NaN, not a loud error). Defaults moved to `gpt-4.1-mini` / `gpt-5.4-nano`; judge `gpt-4.1-mini`.
+- **Eval:** RAGAS context_recall 0.707 / precision 0.808 on 50 questions (gate 0.70, unchanged). Original 20: 0.758. The 30 new questions are unreviewed.
+- **Not run:** live Apify/SMTP/EIA, fueleconomy.gov real response, live Supabase, deployment.
+- **Open:** Deal Score mileage formula vs PRD; snapshot golden cases 21-50; deferred review items (see HANDOFF).
