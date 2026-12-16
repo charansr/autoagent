@@ -64,3 +64,21 @@ def test_zip_to_state():
         None,
         None,
     ]
+
+
+async def test_fallback_mpg_ignores_case_and_a_failed_lookup_is_not_retried_for_a_while():
+    from app.clients.fuel import fallback_mpg
+
+    assert fallback_mpg("honda", "civic") == 32.0 == fallback_mpg("Honda", "Civic")
+    assert fallback_mpg("Foo", "Bar") == 25.0
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx.Response(503)
+
+    c = client(handler)
+    assert await c.mpg("honda", "civic", 2016) == 32.0
+    n = len(calls)
+    assert await c.mpg("honda", "civic", 2016) == 32.0
+    assert len(calls) == n  # outage: no second wait on the timeout
