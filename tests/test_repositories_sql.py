@@ -192,3 +192,25 @@ async def test_listing_status_default_is_plain_active(pool):
         "WHERE table_name = 'listings' AND column_name = 'status'"
     )
     assert default == "'active'::text"
+
+
+async def test_concurrent_preference_creates_respect_the_limit(pool):
+    import asyncio
+
+    from app.repositories.preferences_repository import FIELDS, PreferencesRepository
+
+    user_id = str(uuid.uuid4())
+    await pool.execute(
+        "INSERT INTO users (id, email) VALUES ($1::uuid, $2)", user_id, f"{user_id}@example.test"
+    )
+    values = {**dict.fromkeys(FIELDS), "make": "Honda", "model": "Civic",
+              "radius_miles": 50, "notify_email": True}  # fmt: skip
+    prefs = PreferencesRepository(pool)
+    try:
+        for _ in range(10):  # a race is probabilistic: give it many chances
+            await pool.execute("DELETE FROM user_preferences WHERE user_id = $1::uuid", user_id)
+            made = await asyncio.gather(*(prefs.create(user_id, values, limit=1) for _ in range(2)))
+            assert sum(p is not None for p in made) == 1
+    finally:
+        await pool.execute("DELETE FROM user_preferences WHERE user_id = $1::uuid", user_id)
+        await pool.execute("DELETE FROM users WHERE id = $1::uuid", user_id)
