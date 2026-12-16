@@ -348,3 +348,13 @@ def test_openai_client_has_bounded_timeout_and_retries():
     client = svc._client
     assert client.max_retries == 1
     assert client.timeout.read == 7 and client.timeout.connect == 5
+
+
+def test_cached_explanation_is_served_when_budget_is_exhausted():
+    from app.routes.explain import router as explain_router
+
+    c = client(FakeUsage([(datetime.now(UTC), 99.0)]))
+    c.app.include_router(explain_router)
+    c.app.dependency_overrides[deps.get_llm_service] = lambda: None  # cached path never uses it
+    r = c.post("/api/v1/listings/l1/explain")
+    assert r.status_code == 200 and r.json()["cached"] is True
