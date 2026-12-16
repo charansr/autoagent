@@ -11,10 +11,15 @@ export function ExplainPanel({ listingId, initial }: { listingId: string; initia
   async function load() {
     setBusy(true);
     setFailure(null);
-    const r = await client.explain(listingId);
-    if (r.ok) setText(String(r.data.explanation.narrative ?? ""));
-    else setFailure(toFailure(r));
-    setBusy(false);
+    try {
+      const r = await client.explain(listingId);
+      if (r.ok) setText(String(r.data.explanation.narrative ?? ""));
+      else setFailure(toFailure(r));
+    } catch (e) {
+      setFailure({ kind: "offline", message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

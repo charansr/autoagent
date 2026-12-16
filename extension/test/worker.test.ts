@@ -49,6 +49,14 @@ describe("parseSse", () => {
   });
 });
 
+describe("parseSse robustness", () => {
+  it("skips a malformed data line and flushes a final message without a trailing blank line", async () => {
+    const out = [];
+    for await (const m of parseSse(streamOf('event: token\ndata: {oops\n\nevent: done\ndata: {"a":1}'))) out.push(m);
+    expect(out).toEqual([{ event: "done", data: { a: 1 } }]);
+  });
+});
+
 describe("auth", () => {
   it("login stores the session; a bad password returns the server message", async () => {
     const ok = setup(null, vi.fn(async () => tokenResponse("tok")) as never);
