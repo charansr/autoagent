@@ -2,6 +2,7 @@
 
 import logging
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 logger = logging.getLogger(__name__)
@@ -20,7 +21,7 @@ class Mailer:
         message["From"], message["To"], message["Subject"] = self._sender, to, subject
         message.set_content(body)
         with smtplib.SMTP(self._host, self._port, timeout=15) as smtp:
-            smtp.starttls()
+            smtp.starttls(context=ssl.create_default_context())  # verifies the cert
             if self._user:
                 smtp.login(self._user, self._password)
             smtp.send_message(message)

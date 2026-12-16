@@ -81,3 +81,21 @@ async def test_memory_counters_expire():
     await c.incr("k", 1, ttl=10)
     now[0] = 11
     assert await c.get("k") is None
+
+
+async def test_a_counter_that_expired_between_get_and_incr_is_reseeded_not_left_too_low():
+    usage = Usage(spent=4.0)
+
+    class Racy(MemoryCounters):
+        async def get(self, key):
+            value = await super().get(key)
+            if value is not None and not getattr(self, "raced", False):
+                self.raced = True
+                self._data.pop(key)  # key expires right after the existence check
+            return value
+
+    counters = Racy()
+    budget = Budget(usage, counters, clock=lambda: NOON)
+    assert await budget.spend_since(DAY) == 4.0
+    await budget.log(cost_usd=1.0, **ROW)  # usage.spent is now 5.0
+    assert await budget.spend_since(DAY) == 5.0  # not 1.0
