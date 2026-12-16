@@ -341,3 +341,10 @@ def test_quota_lists_this_users_daily_limits():
         "Seller drafts": 20,
         "Copilot messages (last 24 hours)": 150,
     }
+
+
+def test_openai_client_has_bounded_timeout_and_retries():
+    svc = LLMService(make_settings(LLM_TIMEOUT_S=7), FakeUsage())
+    client = svc._client
+    assert client.max_retries == 1
+    assert client.timeout.read == 7 and client.timeout.connect == 5
