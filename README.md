@@ -88,7 +88,7 @@ The browser's `EventSource` only does GET, so `POST /api/v1/chat` (`app/routes/c
 ## Evaluation
 
 - **Scoring golden set:** 50 cases in `tests/test_scoring_regression.py` with expected score ranges, plus direction checks (a lower price must not lower the Deal Score, more complaints must not raise the Risk Score). Cases 21-50 are snapshots of current behaviour, not independently derived answers.
-- **RAG golden set:** 50 questions in `eval/golden_rag_questions.json`, scored with RAGAS in `tests/test_rag_eval.py`. The gate is context_recall >= 0.70. The last measured run was on the first 20 questions: 0.758. Full 50-question result: `RAGAS_RESULT_PLACEHOLDER`.
+- **RAG golden set:** 50 questions in `eval/golden_rag_questions.json`, scored with RAGAS in `tests/test_rag_eval.py`. The gate is context_recall >= 0.70. Measured on all 50 with a live judge: context_recall 0.707 (precision 0.808), a thin margin over the gate. The original 20 score 0.758; the 30 added later are unreviewed and average about 0.67. Nothing was tuned to pass.
 - **Test counts:** 264 pytest, 85 extension Vitest, 28 web Vitest, 12 extension Playwright e2e (real Chromium against fixtures and an API stub), 4 web Playwright e2e (real API and Postgres).
 
 ## Run it locally
