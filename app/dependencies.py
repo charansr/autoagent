@@ -1,6 +1,8 @@
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 
+import httpx
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
@@ -80,10 +82,43 @@ def get_saved_repo(request: Request) -> SavedListingsRepository:
     return SavedListingsRepository(request.app.state.pool)
 
 
+JWKS_REFETCH_S = 60  # at most one refetch a minute, so junk tokens can't hammer Supabase
+
+
+def fetch_jwks(url: str) -> dict:
+    """Fetch Supabase's signing keys; raises on HTTP errors or a body without a 'keys' list."""
+    response = httpx.get(url, timeout=10)
+    response.raise_for_status()
+    body = response.json()
+    if not isinstance(body, dict) or not isinstance(body.get("keys"), list):
+        raise RuntimeError("JWKS response has no 'keys' list")
+    return body
+
+
+def _refresh_jwks_if_kid_unknown(request: Request, token: str) -> None:
+    # A rotated Supabase key would otherwise 401 everyone until the next deploy.
+    state = request.app.state
+    try:
+        kid = jwt.get_unverified_header(token).get("kid")
+    except JWTError:
+        return  # decode below rejects it
+    if kid in {k.get("kid") for k in state.jwks["keys"]}:
+        return
+    now = time.monotonic()
+    if now - getattr(state, "jwks_fetched_at", float("-inf")) < JWKS_REFETCH_S:
+        return
+    state.jwks_fetched_at = now  # set first: a failing fetch is rate-limited too
+    try:
+        state.jwks = fetch_jwks(state.settings.jwks_url)
+    except Exception as e:
+        logger.warning("JWKS refetch failed (%s); keeping cached keys", type(e).__name__)
+
+
 def get_token_claims(
     request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer()),
 ) -> dict:
+    _refresh_jwks_if_kid_unknown(request, credentials.credentials)
     try:
         return jwt.decode(
             credentials.credentials,
