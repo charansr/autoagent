@@ -52,6 +52,24 @@ describe("session and routing", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid login credentials");
   });
 
+  it("re-enables the form and shows an error when sign-in throws", async () => {
+    useSession.setState({ status: "out" });
+    vi.spyOn(useSession.getState(), "login").mockRejectedValue(new Error("boom"));
+    at("/login");
+    await userEvent.type(screen.getByLabelText("Email"), "a@b.co");
+    await userEvent.type(screen.getByLabelText("Password"), "secret1");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/try again/i);
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  });
+
+  it("treats corrupt stored session JSON as signed out and clears it", async () => {
+    localStorage.setItem("autoagent.session", "{not json");
+    await useSession.getState().refresh();
+    expect(useSession.getState().status).toBe("out");
+    expect(localStorage.getItem("autoagent.session")).toBeNull();
+  });
+
   it("tells a new user to confirm their email when Supabase requires it", async () => {
     useSession.setState({ status: "out" });
     vi.stubGlobal("fetch", vi.fn(async () => json(200, { id: "u", email: "a@b.co" })));
