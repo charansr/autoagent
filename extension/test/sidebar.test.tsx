@@ -83,6 +83,17 @@ describe("sidebar", () => {
     expect(send).toHaveBeenCalledWith({ type: "api", method: "POST", path: "/api/v1/auth/onboard", body: { email: "a@b.c" } });
   });
 
+  it("shows an offline error with a working Retry when the worker channel rejects", async () => {
+    let dead = true;
+    const routes = happy();
+    mockWorker({ ...routes, "POST /api/v1/analyze": (m) => (dead ? Promise.reject(new Error("context invalidated")) : routes["POST /api/v1/analyze"]!(m)) });
+    render(<App scrape={scrape} />);
+    expect(await screen.findByText(/Can't reach the AutoAgent server/)).toBeInTheDocument();
+    dead = false;
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("82")).toBeInTheDocument();
+  });
+
   it("shows 'unable to read' for an unreadable page without calling the API", () => {
     const send = mockWorker({});
     render(<App scrape={{ ok: false, reason: "price not found" }} />);
