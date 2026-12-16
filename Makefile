@@ -1,7 +1,7 @@
 PY := .venv/bin
 OPENAPI_TS := openapi-typescript@7.13.0
 
-.PHONY: local-up local-api local-auth dev test eval migrate gen-types lint check build-ext build-web e2e-web test-db e2e e2e-live verify
+.PHONY: zip-ext local-up local-api local-auth dev test eval migrate gen-types lint check build-ext build-web e2e-web test-db e2e e2e-live verify
 
 dev:
 	$(PY)/uvicorn app.main:app --reload
@@ -51,6 +51,10 @@ build-ext:
 
 build-web:
 	npm run build --workspace web
+
+# Chrome Web Store upload: needs VITE_API_ORIGIN, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (env or extension/.env).
+zip-ext: build-ext
+	cd extension/dist && zip -qr ../autoagent-extension.zip . && echo "extension/autoagent-extension.zip"
 
 # Real extension in real Chromium against fixtures + a local API stub. Free, ~15s. Not in `check`.
 e2e:

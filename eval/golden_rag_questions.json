@@ -22,7 +22,7 @@
   },
   {
     "question": "What engine problems have been reported for the 2018 Honda Accord?",
-    "reference": "The 2018 Honda Accord, especially the 1.5L turbocharged engine, has NHTSA complaints about premature head gasket failure, often around 80,000 miles. Owners report blown head gaskets along with fuel-injector and cooling-system problems, and in some cases a sudden loss of motive power while driving. The 1.5T head gasket failures span the 2018–2022 model years and have prompted class-action lawsuits.",
+    "reference": "The 2018 Honda Accord, especially the 1.5L turbocharged engine, has NHTSA complaints about premature head gasket failure, often around 80,000 miles. Owners report blown head gaskets along with fuel-injector and cooling-system problems, and in some cases a sudden loss of motive power while driving. The 1.5T head gasket failures span the 2018\u20132022 model years and have prompted class-action lawsuits.",
     "make": "Honda",
     "model": "Accord",
     "year": 2018
@@ -92,7 +92,7 @@
   },
   {
     "question": "What issues does the 2018 Chevrolet Equinox have?",
-    "reference": "The 2018 Chevrolet Equinox has NHTSA complaints about engine problems and stalling — owners report the vehicle shutting down unexpectedly, including when releasing the brake at a stop, and needing engine repairs at relatively low mileage. Electrical and infotainment complaints, such as the screen staying at full brightness, and fuel-odor or fuel-leak reports also appear.",
+    "reference": "The 2018 Chevrolet Equinox has NHTSA complaints about engine problems and stalling \u2014 owners report the vehicle shutting down unexpectedly, including when releasing the brake at a stop, and needing engine repairs at relatively low mileage. Electrical and infotainment complaints, such as the screen staying at full brightness, and fuel-odor or fuel-leak reports also appear.",
     "make": "Chevrolet",
     "model": "Equinox",
     "year": 2018
@@ -120,14 +120,14 @@
   },
   {
     "question": "What reliability issues has the 2018 Subaru Outback been reported to have?",
-    "reference": "The 2018 Subaru Outback has NHTSA complaints about the windshield cracking easily and repeatedly, often needing multiple replacements. Owners also report the infotainment head unit, navigation, and backup camera malfunctioning — the display control center failing or becoming unresponsive — which Subaru has acknowledged as a defect.",
+    "reference": "The 2018 Subaru Outback has NHTSA complaints about the windshield cracking easily and repeatedly, often needing multiple replacements. Owners also report the infotainment head unit, navigation, and backup camera malfunctioning \u2014 the display control center failing or becoming unresponsive \u2014 which Subaru has acknowledged as a defect.",
     "make": "Subaru",
     "model": "Outback",
     "year": 2018
   },
   {
     "question": "What complaints exist for the 2018 Jeep Grand Cherokee?",
-    "reference": "The 2018 Jeep Grand Cherokee has NHTSA complaints about electrical and infotainment defects — the touchscreen delaminating and changing settings on its own, and the radio, volume, and seat heaters activating randomly. Owners also report the vehicle inadvertently rolling away while parked.",
+    "reference": "The 2018 Jeep Grand Cherokee has NHTSA complaints about electrical and infotainment defects \u2014 the touchscreen delaminating and changing settings on its own, and the radio, volume, and seat heaters activating randomly. Owners also report the vehicle inadvertently rolling away while parked.",
     "make": "Jeep",
     "model": "Grand Cherokee",
     "year": 2018
@@ -138,5 +138,245 @@
     "make": "Volkswagen",
     "model": "Jetta",
     "year": 2017
+  },
+  {
+    "question": "What transmission problems have owners reported on the 2022 Hyundai Sonata?",
+    "reference": "The 2022 Hyundai Sonata has NHTSA complaints about power train and transmission problems, including a first gear stutter shortly after purchase that was addressed by a transmission recall and software reprogramming, with owners told the transmission might need replacement if reprogramming failed.",
+    "make": "Hyundai",
+    "model": "Sonata",
+    "year": 2022,
+    "reviewed": false
+  },
+  {
+    "question": "Why do owners say the 2022 Toyota Tundra stalls?",
+    "reference": "The 2022 Toyota Tundra has NHTSA complaints about the engine stalling while driving or accelerating, including at low mileage right after dealer service, with dashboard warning lights coming on and the truck losing power in traffic.",
+    "make": "Toyota",
+    "model": "Tundra",
+    "year": 2022,
+    "reviewed": false
+  },
+  {
+    "question": "What engine complaints exist for the 2021 Mazda CX-9?",
+    "reference": "The 2021 Mazda CX-9 has NHTSA complaints about engine problems, notably owners disputing how the dealer performs warranty repairs under the valve stem seal class action campaign.",
+    "make": "Mazda",
+    "model": "CX-9",
+    "year": 2021,
+    "reviewed": false
+  },
+  {
+    "question": "What engine and misfire issues are reported for the 2018 Ford Escape?",
+    "reference": "The 2018 Ford Escape has NHTSA complaints about engine problems where the vehicle shakes on startup, white smoke comes from the exhaust, and the check engine light comes on, with mechanics diagnosing failed ignition coils and spark plugs.",
+    "make": "Ford",
+    "model": "Escape",
+    "year": 2018,
+    "reviewed": false
+  },
+  {
+    "question": "Have there been brake or engine failures reported on the 2017 Chevrolet Malibu?",
+    "reference": "The 2017 Chevrolet Malibu has NHTSA complaints about engine problems and about service brakes, including an owner whose brakes failed while driving downhill and was unable to stop the car.",
+    "make": "Chevrolet",
+    "model": "Malibu",
+    "year": 2017,
+    "reviewed": false
+  },
+  {
+    "question": "Does the 2015 Kia Forte have stalling or acceleration problems?",
+    "reference": "The 2015 Kia Forte has many NHTSA complaints about the engine, where the car jerks and vibrates, fails to accelerate when the pedal is pressed, and then stalls while driving, sometimes with several warning lights on.",
+    "make": "Kia",
+    "model": "Forte",
+    "year": 2015,
+    "reviewed": false
+  },
+  {
+    "question": "What lighting and electrical problems do 2016 Dodge Durango owners report?",
+    "reference": "The 2016 Dodge Durango has NHTSA complaints about exterior lighting and the electrical system, notably water leaking into the lift gate lighting so that the tail lights and license plate lights stop working.",
+    "make": "Dodge",
+    "model": "Durango",
+    "year": 2016,
+    "reviewed": false
+  },
+  {
+    "question": "What airbag problems have been reported on the 2018 Toyota Corolla?",
+    "reference": "The 2018 Toyota Corolla has NHTSA complaints about the airbag system, including a recall of the airbag electronic control unit that may fail to deploy the airbags or seatbelt pretensioners in certain crashes.",
+    "make": "Toyota",
+    "model": "Corolla",
+    "year": 2018,
+    "reviewed": false
+  },
+  {
+    "question": "What ignition or key problems does the 2016 Subaru Impreza have?",
+    "reference": "The 2016 Subaru Impreza has NHTSA complaints where the key is not released from the accessory position of the ignition after the engine is turned off in park, forcing the owner to shift gears or restart repeatedly to remove the key, along with some power train complaints.",
+    "make": "Subaru",
+    "model": "Impreza",
+    "year": 2016,
+    "reviewed": false
+  },
+  {
+    "question": "What electrical problems do 2021 Honda Odyssey owners report?",
+    "reference": "The 2021 Honda Odyssey has many NHTSA complaints about the electrical system, including the rear tailgate opening or operating by itself and not responding to the key fob.",
+    "make": "Honda",
+    "model": "Odyssey",
+    "year": 2021,
+    "reviewed": false
+  },
+  {
+    "question": "What ignition switch problems has the 2018 Nissan Frontier had?",
+    "reference": "The 2018 Nissan Frontier has NHTSA complaints about the electrical system where the ignition switch is loose and prevents the vehicle from starting, with a mechanic diagnosing that the plastic body of the ignition switch needed replacement, tied to a recall campaign.",
+    "make": "Nissan",
+    "model": "Frontier",
+    "year": 2018,
+    "reviewed": false
+  },
+  {
+    "question": "What engine and electrical failures are reported for the 2023 Toyota RAV4?",
+    "reference": "The 2023 Toyota RAV4 has NHTSA complaints about the electrical system and engine, including cars shaking, sputtering and shutting down with a message that the engine stopped and steering power is low.",
+    "make": "Toyota",
+    "model": "RAV4",
+    "year": 2023,
+    "reviewed": false
+  },
+  {
+    "question": "What transmission problems does the 2015 Ford Focus have?",
+    "reference": "The 2015 Ford Focus has a large number of NHTSA complaints about the power train, where the car jerks and shudders when taking off or backing up, which owners attribute to the automatic transmission, and also engine complaints.",
+    "make": "Ford",
+    "model": "Focus",
+    "year": 2015,
+    "reviewed": false
+  },
+  {
+    "question": "What drivetrain recall or bulletin affected the 2022 Ford Explorer?",
+    "reference": "The 2022 Ford Explorer has NHTSA complaints about suspension and power train problems, including a Ford bulletin to stop delivery over a fractured bolt that could cause the differential to separate and produce severe vibration and disable the vehicle.",
+    "make": "Ford",
+    "model": "Explorer",
+    "year": 2022,
+    "reviewed": false
+  },
+  {
+    "question": "What electrical issues are reported on the 2015 Honda Fit?",
+    "reference": "The 2015 Honda Fit has NHTSA complaints about the electrical system, including the instrument panel display showing the odometer, mileage and fuel gauge going blank on a cold start.",
+    "make": "Honda",
+    "model": "Fit",
+    "year": 2015,
+    "reviewed": false
+  },
+  {
+    "question": "What power train problems do 2020 Ford Edge owners describe?",
+    "reference": "The 2020 Ford Edge has many NHTSA complaints about the power train where the vehicle stutters at low speeds, with owners reporting repairs such as a pressure regulating valve and suspecting a fuel pump or torque converter, along with engine complaints.",
+    "make": "Ford",
+    "model": "Edge",
+    "year": 2020,
+    "reviewed": false
+  },
+  {
+    "question": "What drivetrain noises have been reported on the 2021 Toyota Highlander?",
+    "reference": "The 2021 Toyota Highlander has NHTSA complaints about the power train, including a worsening whining noise from the transmission and drivetrain during acceleration and highway driving, and some complaints about service brakes.",
+    "make": "Toyota",
+    "model": "Highlander",
+    "year": 2021,
+    "reviewed": false
+  },
+  {
+    "question": "What electrical and steering complaints exist for the 2021 Nissan Sentra?",
+    "reference": "The 2021 Nissan Sentra has NHTSA complaints about the electrical system and steering, including daytime running lights or night mode dimming the dashboard in bright sunlight, and forward collision avoidance complaints.",
+    "make": "Nissan",
+    "model": "Sentra",
+    "year": 2021,
+    "reviewed": false
+  },
+  {
+    "question": "What infotainment or backup camera failures does the 2020 Honda Pilot have?",
+    "reference": "The 2020 Honda Pilot has many NHTSA complaints about the electrical system, including failure of the fiber optic communication network that blacks out the rear backup camera, reboots the infotainment system, and causes audio popping and instrument problems.",
+    "make": "Honda",
+    "model": "Pilot",
+    "year": 2020,
+    "reviewed": false
+  },
+  {
+    "question": "What engine failures have been reported on the 2017 Nissan Pathfinder?",
+    "reference": "The 2017 Nissan Pathfinder has many NHTSA complaints about engine failure, including owners who broke down and were told metal in the oil caused the engine to fail, and some power train complaints.",
+    "make": "Nissan",
+    "model": "Pathfinder",
+    "year": 2017,
+    "reviewed": false
+  },
+  {
+    "question": "What transmission problems does the 2018 Chevrolet Traverse have?",
+    "reference": "The 2018 Chevrolet Traverse has many NHTSA complaints about the power train and transmission, along with electrical components turning on and off randomly, a shift to park message, and engine noises.",
+    "make": "Chevrolet",
+    "model": "Traverse",
+    "year": 2018,
+    "reviewed": false
+  },
+  {
+    "question": "What stalling problem has the 2022 Ford Mustang had?",
+    "reference": "The 2022 Ford Mustang has NHTSA complaints about the fuel system where the vehicle stalls while accelerating from a stop at low speed and displays a message to shift to neutral and restart, tied to a recall campaign.",
+    "make": "Ford",
+    "model": "Mustang",
+    "year": 2022,
+    "reviewed": false
+  },
+  {
+    "question": "What steering problems have been reported on the 2015 Toyota Tacoma?",
+    "reference": "The 2015 Toyota Tacoma has NHTSA complaints about steering, including a steering wheel that fell apart during a turn and left the driver unable to steer, as well as crash reports.",
+    "make": "Toyota",
+    "model": "Tacoma",
+    "year": 2015,
+    "reviewed": false
+  },
+  {
+    "question": "What recall and fire risk concerns exist for the 2020 BMW 3 Series?",
+    "reference": "The 2020 BMW 3 Series has NHTSA complaints about the electrical system and engine, including a recall with a fire risk that tells owners not to park near structures while parts are unavailable.",
+    "make": "BMW",
+    "model": "3 Series",
+    "year": 2020,
+    "reviewed": false
+  },
+  {
+    "question": "What software and driver assistance complaints exist for the 2023 Chevrolet Colorado?",
+    "reference": "The 2023 Chevrolet Colorado has NHTSA complaints about the electrical system, forward collision avoidance and lane departure features, including a gateway module running outdated firmware that blocks over the air software updates.",
+    "make": "Chevrolet",
+    "model": "Colorado",
+    "year": 2023,
+    "reviewed": false
+  },
+  {
+    "question": "What shuddering or power train issues do 2020 Toyota Sienna owners report?",
+    "reference": "The 2020 Toyota Sienna has NHTSA complaints about the electrical system, power train and engine, including intermittent shuddering, the RPM needle jumping at ignition, and hard acceleration followed by jerking.",
+    "make": "Toyota",
+    "model": "Sienna",
+    "year": 2020,
+    "reviewed": false
+  },
+  {
+    "question": "What brake complaints exist for the 2021 Volkswagen Jetta?",
+    "reference": "The 2021 Volkswagen Jetta has many NHTSA complaints about the service brakes, alongside electrical complaints, with owners describing repeated dealer visits without the problems being resolved.",
+    "make": "Volkswagen",
+    "model": "Jetta",
+    "year": 2021,
+    "reviewed": false
+  },
+  {
+    "question": "What unusual damage do 2023 Hyundai Tucson owners report?",
+    "reference": "The 2023 Hyundai Tucson has NHTSA complaints about unusual problems and electrical issues, including owners reporting rodent damage to wiring that cost thousands of dollars to repair.",
+    "make": "Hyundai",
+    "model": "Tucson",
+    "year": 2023,
+    "reviewed": false
+  },
+  {
+    "question": "What water leak or electrical problems does the 2020 Ram 1500 have?",
+    "reference": "The 2020 Ram 1500 has NHTSA complaints about the electrical system and engine, including a cracked plastic frame on the rear sliding window that lets water into the cabin during rain and car washes.",
+    "make": "Ram",
+    "model": "1500",
+    "year": 2020,
+    "reviewed": false
+  },
+  {
+    "question": "What engine failures are reported on the 2017 Ford Fusion?",
+    "reference": "The 2017 Ford Fusion has many NHTSA complaints about the engine, including coolant intrusion failures on the 1.5 liter EcoBoost engine that cause the engine to stall suddenly while driving.",
+    "make": "Ford",
+    "model": "Fusion",
+    "year": 2017,
+    "reviewed": false
   }
 ]

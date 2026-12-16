@@ -23,7 +23,11 @@ class Budget:
             # Only add to a counter that exists: a missing one is rebuilt from the database,
             # which already includes this row.
             if await self._counters.get(key) is not None:
-                await self._counters.incr(key, row["cost_usd"], TTL)
+                total = await self._counters.incr(key, row["cost_usd"], TTL)
+                if total == row["cost_usd"]:
+                    # The key expired between get and incr, so incr recreated it holding only
+                    # this call. Drop it; spend_since reseeds from the database (always safe).
+                    await self._counters.delete(key)
         except Exception:
             logger.warning("spend counter unavailable; the database total still has this call")
 

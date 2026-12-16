@@ -60,8 +60,8 @@ export function Popup() {
         </>
       ) : (
         <form onSubmit={(e) => void login(e)} className="space-y-2">
-          <input name="email" type="email" required placeholder="Email" className={inputClass} />
-          <input name="password" type="password" required placeholder="Password" className={inputClass} />
+          <input name="email" type="email" required aria-label="Email" placeholder="Email" className={inputClass} />
+          <input name="password" type="password" required aria-label="Password" placeholder="Password" className={inputClass} />
           {error && <p role="alert" className="text-bad">{error}</p>}
           <Button type="submit">Log in</Button>
           <p className="text-xs text-muted">

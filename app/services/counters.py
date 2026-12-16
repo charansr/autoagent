@@ -25,6 +25,9 @@ class MemoryCounters:
         self._data[key] = (value + amount, expires)
         return value + amount
 
+    async def delete(self, key: str) -> None:
+        self._data.pop(key, None)
+
     async def close(self) -> None:
         pass
 
@@ -48,6 +51,9 @@ class RedisCounters:
             pipe.incrbyfloat(key, amount).expire(key, ttl, nx=True)
             value, _ = await pipe.execute()
         return float(value)
+
+    async def delete(self, key: str) -> None:
+        await self._r.delete(key)
 
     async def close(self) -> None:
         await self._r.aclose()

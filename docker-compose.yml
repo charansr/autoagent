@@ -22,7 +22,7 @@ x-app: &app
 services:
   api:
     <<: *app
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
   worker:
     <<: *app
     command: celery -A app.worker worker -Q scrape,score,notify --concurrency=2 --loglevel=info
@@ -39,7 +39,7 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: autoagent
-    ports: ["54329:5432"]
+    ports: ["127.0.0.1:54329:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
@@ -49,7 +49,7 @@ services:
       retries: 30
   redis:
     image: redis:7-alpine
-    ports: ["63799:6379"]
+    ports: ["127.0.0.1:63799:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
