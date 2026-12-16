@@ -1,5 +1,5 @@
 """
-Golden regression suite — 20 realistic scoring scenarios.
+Golden regression suite: 50 scoring scenarios, plus direction checks.
 
 Each case defines all scoring inputs inline (no API calls, no DB queries)
 and asserts that outputs fall within expected ranges. If a formula change
@@ -765,6 +765,204 @@ ALL_CASES = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# Cases 21-50: one input moved at a time from the base car. Their ranges were taken from the
+# formulas' output when written (scores +/-4, cost +/-$25), so they catch drift; they are not an
+# independent judgement of what the number *should* be. NOT YET REVIEWED BY A PERSON.
+# ---------------------------------------------------------------------------
+SWEEP = [
+    (
+        "cheapest of every comp",
+        {"listing_price": 10000},
+        {},
+        {"listing_price": 10000},
+        (82, 90),
+        (87, 95),
+        (511, 561),
+    ),
+    (
+        "priced at the lowest comp",
+        {"listing_price": 11000},
+        {},
+        {"listing_price": 11000},
+        (82, 90),
+        (87, 95),
+        (536, 586),
+    ),
+    (
+        "priced at the median",
+        {"listing_price": 15000},
+        {},
+        {"listing_price": 15000},
+        (51, 59),
+        (87, 95),
+        (633, 683),
+    ),
+    (
+        "priced above every comp",
+        {"listing_price": 19500},
+        {},
+        {"listing_price": 19500},
+        (12, 20),
+        (87, 95),
+        (742, 792),
+    ),
+    ("listed today", {"days_on_market": 0}, {}, {}, (46, 54), (87, 95), (633, 683)),
+    ("stale listing, 120 days", {"days_on_market": 120}, {}, {}, (58, 66), (87, 95), (633, 683)),
+    ("very low mileage", {"listing_mileage": 9000}, {}, {}, (57, 65), (87, 95), (633, 683)),
+    ("very high mileage", {"listing_mileage": 210000}, {}, {}, (43, 51), (87, 95), (633, 683)),
+    (
+        "exactly five comps",
+        {"local_comps": CIVIC_COMPS[:5], "national_comps": CIVIC_COMPS[:5]},
+        {},
+        {},
+        (26, 34),
+        (87, 95),
+        (633, 683),
+    ),
+    (
+        "four comps is not enough",
+        {"local_comps": CIVIC_COMPS[:4], "national_comps": CIVIC_COMPS[:4]},
+        {},
+        {},
+        None,
+        (87, 95),
+        (633, 683),
+    ),
+    ("one open recall", {}, {"open_recall_count": 1}, {}, (51, 59), (83, 91), (633, 683)),
+    ("four open recalls", {}, {"open_recall_count": 4}, {}, (51, 59), (71, 79), (633, 683)),
+    ("many closed recalls", {}, {"closed_recall_count": 6}, {}, (51, 59), (87, 95), (633, 683)),
+    (
+        "complaints at twice typical",
+        {},
+        {"complaint_count": 90},
+        {},
+        (51, 59),
+        (69, 77),
+        (633, 683),
+    ),
+    (
+        "complaints at five times typical",
+        {},
+        {"complaint_count": 225},
+        {},
+        (51, 59),
+        (69, 77),
+        (633, 683),
+    ),
+    (
+        "no complaint baseline",
+        {},
+        {"ymm_avg_complaint_count": None},
+        {},
+        (51, 59),
+        (96, 100),
+        (633, 683),
+    ),
+    ("two owners", {}, {"owner_count": 2}, {}, (51, 59), (82, 90), (633, 683)),
+    ("five owners", {}, {"owner_count": 5}, {}, (51, 59), (67, 75), (633, 683)),
+    (
+        "five owners but unsure",
+        {},
+        {"owner_count": 5, "owner_count_confidence": 0.2},
+        {},
+        (51, 59),
+        (85, 93),
+        (633, 683),
+    ),
+    ("accident mentioned", {}, {"accident_mentioned": True}, {}, (51, 59), (66, 74), (633, 683)),
+    (
+        "accident mentioned but unsure",
+        {},
+        {"accident_mentioned": True, "accident_confidence": 0.2},
+        {},
+        (51, 59),
+        (84, 92),
+        (633, 683),
+    ),
+    (
+        "strong reliability signal",
+        {},
+        {"rag_reliability_score": 95},
+        {},
+        (51, 59),
+        (88, 96),
+        (633, 683),
+    ),
+    (
+        "worst case on every safety input",
+        {},
+        {
+            "open_recall_count": 5,
+            "complaint_count": 300,
+            "owner_count": 6,
+            "accident_mentioned": True,
+            "rag_reliability_score": 10,
+        },
+        {},
+        (51, 59),
+        (8, 16),
+        (633, 683),
+    ),
+    (
+        "thirsty truck, long commute",
+        {},
+        {},
+        {
+            "epa_combined_mpg": 15.0,
+            "user_monthly_miles": 2500,
+            "vehicle_class": "Pickup",
+            "make": "Ford",
+            "model": "F-150",
+        },
+        (51, 59),
+        (87, 95),
+        (1111, 1161),
+    ),
+    (
+        "efficient hybrid, short commute",
+        {},
+        {},
+        {"epa_combined_mpg": 52.0, "user_monthly_miles": 400, "make": "Toyota", "model": "Prius"},
+        (51, 59),
+        (87, 95),
+        (532, 582),
+    ),
+    ("young driver", {}, {}, {"user_age_bracket": "18-24"}, (51, 59), (87, 95), (705, 755)),
+    ("middle aged driver", {}, {}, {"user_age_bracket": "45-54"}, (51, 59), (87, 95), (627, 677)),
+    ("expensive gas", {}, {}, {"gas_price": 5.5}, (51, 59), (87, 95), (713, 763)),
+    ("twenty year old car", {}, {}, {"vehicle_year": 2006}, (51, 59), (87, 95), (595, 645)),
+    (
+        "luxury sports car",
+        {"listing_price": 45000},
+        {},
+        {
+            "listing_price": 45000,
+            "epa_combined_mpg": 19.0,
+            "vehicle_year": 2020,
+            "vehicle_class": "Coupe",
+            "make": "Chevrolet",
+            "model": "Corvette",
+        },
+        (12, 20),
+        (87, 95),
+        (1489, 1539),
+    ),
+]
+ALL_CASES += [
+    {
+        "label": label,
+        "deal_inputs": {**_BASE_DEAL, **d},
+        "risk_inputs": {**_BASE_RISK, **r},
+        "cost_inputs": {**_BASE_COST, **c},
+        "expected_deal": deal,
+        "expected_risk": risk,
+        "expected_cost": cost,
+    }
+    for label, d, r, c, deal, risk, cost in SWEEP
+]
+
+
 @pytest.mark.parametrize("case", ALL_CASES, ids=[c["label"] for c in ALL_CASES])
 def test_scoring_regression(case):
     results = score_all(case)
@@ -788,3 +986,31 @@ def test_scoring_regression(case):
     # Monthly cost
     low, high = case["expected_cost"]
     assert_in_range(cost.total, low, high, f"[{case['label']}] monthly cost")
+
+
+# Direction checks: these need no chosen numbers, only that the formulas push the right way.
+@pytest.mark.parametrize(
+    "kind, field, values, higher_is",
+    [
+        ("deal", "listing_price", [9000, 12000, 15000, 18000, 21000], "worse"),
+        ("deal", "listing_mileage", [10000, 40000, 70000, 120000, 200000], "worse"),
+        ("risk", "open_recall_count", [0, 1, 2, 4, 8], "worse"),
+        ("risk", "complaint_count", [0, 20, 45, 90, 400], "worse"),
+        ("risk", "owner_count", [1, 2, 3, 5, 8], "worse"),
+        ("risk", "rag_reliability_score", [10, 40, 60, 80, 100], "better"),
+        ("cost", "listing_price", [3000, 8000, 15000, 30000, 60000], "dearer"),
+        ("cost", "epa_combined_mpg", [12.0, 20.0, 30.0, 40.0, 55.0], "cheaper"),
+        ("cost", "user_monthly_miles", [100, 500, 1200, 2000, 4000], "dearer"),
+    ],
+)
+def test_each_input_moves_its_score_the_right_way(kind, field, values, higher_is):
+    fn, base = {
+        "deal": (deal_score, _BASE_DEAL),
+        "risk": (risk_score, _BASE_RISK),
+        "cost": (monthly_cost, _BASE_COST),
+    }[kind]
+    out = [fn(**{**base, field: v}) for v in values]
+    numbers = [o.total if kind == "cost" else o.score for o in out]
+    ascending = higher_is in ("better", "dearer")
+    assert numbers == sorted(numbers, reverse=not ascending)
+    assert numbers[0] != numbers[-1]
