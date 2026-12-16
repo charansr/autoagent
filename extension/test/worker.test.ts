@@ -150,7 +150,7 @@ describe("api", () => {
     [json({ error: "Rate limit exceeded: 10 per 1 hour" }, 429), 429, "Rate limit exceeded: 10 per 1 hour", undefined],
     [json({ detail: "Listing not found" }, 404), 404, "Listing not found", undefined],
   ])("flattens error bodies (%#)", async (res, status, error, resetAt) => {
-    const { api } = setup(live, vi.fn(async () => res()) as never);
+    const { api } = setup(live, vi.fn(async () => res) as never);
     expect(await api.call({ type: "api", method: "POST", path: "/api/v1/analyze" })).toEqual({ ok: false, status, error, resetAt });
   });
 
