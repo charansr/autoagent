@@ -42,7 +42,7 @@ MIN_QUESTIONS_WITH_RESULTS = 10
 
 @pytest.mark.integration
 def test_rag_recall_meets_threshold():
-    """Assert context_recall >= 0.70 on the 20-question golden set."""
+    """Assert context_recall >= 0.70 on the golden question set."""
     try:
         get_settings()
     except ValidationError as e:
