@@ -40,3 +40,7 @@ def test_enqueue_failure_in_scrape_search_continues(monkeypatch):
     worker.scrape_search.run(search().as_dict())
     assert len(calls) == 2
 
+
+def test_beat_entry_expires_after_one_interval():
+    entry = worker.celery.conf.beat_schedule["proactive-search"]
+    assert entry["options"] == {"expires": entry["schedule"]}

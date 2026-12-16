@@ -49,6 +49,8 @@ celery.conf.update(
         "proactive-search": {
             "task": "app.worker.scrape_listings",
             "schedule": _settings.SCRAPE_INTERVAL_HOURS * 3600,
+            # After downtime, drop the backlog instead of running every missed fan-out at once.
+            "options": {"expires": _settings.SCRAPE_INTERVAL_HOURS * 3600},
         }
     },
     task_ignore_result=True,
