@@ -76,7 +76,7 @@ async def main(count: int) -> None:
         EvaluationDataset(samples=samples), metrics=[Faithfulness(llm=judge)], show_progress=False
     )
     scores = result.to_pandas()["faithfulness"].tolist()
-    flagged = [(r, flag(None if s != s else s)) for r, s in zip(rows, scores)]
+    flagged = [(r, flag(None if s != s else s)) for r, s in zip(rows, scores, strict=True)]
     lines = [f"# Copilot quality sample, {datetime.now(UTC).date()}", ""]
     lines.append(f"{len(rows)} answers sampled, {sum(1 for _, f in flagged if f)} flagged.")
     for r, f in flagged:
