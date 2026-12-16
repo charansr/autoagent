@@ -4,6 +4,15 @@ Status: Phases 0–6 merged to `main`. Phase 7 in progress.
 
 Running log, newest first. Format per task: what, why, connections, files, open issues.
 
+## Review triage process (used for every reviewer report)
+
+1. **Collect** each finding with file:line, defect and failure scenario. Drop anything without a scenario.
+2. **Verify** it myself: `graphify query` to locate the code, then read it and reproduce with a failing test. A finding I cannot reproduce is marked "not confirmed" and not fixed.
+3. **Classify**: P0 data loss, security or money runaway (fix now, test first); P1 wrong behaviour users can hit (fix this phase); P2 hardening or hygiene (fix if small, else log under Later); Rejected (reviewer wrong, with the reason).
+4. **Fix** P0/P1 test first, one commit per finding (`fix:` message naming the finding), never by weakening a test or threshold. Anything touching scoring formulas, weights or thresholds is not changed; it is reported.
+5. **Record** a table in the final report: finding, class, outcome (fixed, deferred, rejected), commit.
+6. **Re-run** `make check`, `make test-db`, and the e2e suites before merging.
+
 ## Phase 6 — Redis, Celery, proactive search (done, not run against live Apify or SMTP)
 
 - **One scoring pipeline** (`app/services/analysis.py`) used by the API and the worker, so both score a car identically.
