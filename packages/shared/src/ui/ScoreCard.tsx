@@ -10,7 +10,7 @@ interface Components {
   deal?: { low_confidence?: boolean };
   risk?: { excluded?: string[] };
   cost?: Partial<Record<(typeof COST_LINES)[number][0], number>>;
-  inputs?: { vin_decoded?: boolean; comp_count?: number };
+  inputs?: { vin_decoded?: boolean; comp_count?: number; nhtsa_available?: boolean };
 }
 
 const COST_LINES = [
@@ -68,6 +68,7 @@ export function ScoreCard({ listing }: { listing: Listing }) {
   const s = listing.scores;
   const comp = listing.score_components as Components | null;
   const noVin = comp?.inputs?.vin_decoded === false;
+  const noRecords = comp?.inputs?.nhtsa_available === false;
   const riskExcluded = comp?.risk?.excluded?.length ?? 0;
   const deal = s?.deal_score;
   const risk = s?.risk_score;
@@ -95,7 +96,7 @@ export function ScoreCard({ listing }: { listing: Listing }) {
         note="higher = safer (100 is lowest risk)"
         score={risk}
         label={risk == null ? undefined : BAND_LABEL.risk[band(risk)]}
-        flag={noVin || riskExcluded ? "estimated" : undefined}
+        flag={noRecords ? "incomplete" : noVin || riskExcluded ? "estimated" : undefined}
       />
       <div className="border-t-2 border-ink px-4 py-3">
         <div className="flex items-baseline justify-between gap-3">
@@ -116,6 +117,11 @@ export function ScoreCard({ listing }: { listing: Listing }) {
           </dl>
         )}
       </div>
+      {noRecords && (
+        <p className="border-t border-line bg-poor-soft px-4 py-2 text-xs">
+          Federal safety records couldn't be reached, so the risk score leaves some of them out. Check again later.
+        </p>
+      )}
       {noVin && (
         <p className="border-t border-line px-4 py-2 text-xs text-muted">
           Estimated (no VIN): recall history couldn't be checked for this exact car.
