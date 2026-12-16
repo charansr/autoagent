@@ -108,3 +108,14 @@ def test_newlines_in_a_scraped_title_do_not_break_the_alert(monkeypatch):
     monkeypatch.setattr(worker, "run", lambda job: asyncio.run(job(ctx)))
     worker.send_alert.run("a1")
     assert sent and "\n" not in sent[0] and "\r" not in sent[0]
+
+
+def test_number_takes_the_first_numeric_token():
+    from app.services.proactive import _number
+
+    assert _number("$15,000") == 15000
+    assert _number("15000") == 15000
+    assert _number("$15,000 - $16,000") == 15000
+    assert _number("82,000 mi") == 82000
+    assert _number("free") is None
+    assert _number(None) is None
