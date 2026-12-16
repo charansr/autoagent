@@ -53,6 +53,8 @@ async def update_user_profile(
 ):
     # Upsert, so the web app's onboarding form works whether or not the extension already
     # created a bare profile row. The email comes from the verified token, never the client.
+    if not claims.get("email"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Token has no email claim")
     try:
         record = await repo.upsert(
             user_id=claims["sub"], email=claims["email"], **body.model_dump()
