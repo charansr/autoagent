@@ -23,3 +23,4 @@ web/.env.*
 !web/.env.example
 web/dist/
 web/test-results/
+extension/*.zip
