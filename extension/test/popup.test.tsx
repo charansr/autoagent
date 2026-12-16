@@ -47,3 +47,10 @@ it("logs out", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
   expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
 });
+
+it("labels the login inputs for assistive tech", async () => {
+  stub(() => ({ signedIn: false }));
+  render(<Popup />);
+  expect(await screen.findByLabelText("Email")).toBeInTheDocument();
+  expect(screen.getByLabelText("Password")).toBeInTheDocument();
+});
