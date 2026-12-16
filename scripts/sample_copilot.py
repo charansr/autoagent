@@ -70,8 +70,8 @@ async def main(count: int) -> None:
         )
         for r in rows
     ]  # fmt: skip
-    # gpt-4.1-nano for the judge, as in tests/test_rag_eval.py (gpt-5-nano's reasoning breaks instructor).
-    judge = llm_factory("gpt-4.1-nano", client=OpenAI(api_key=settings.OPENAI_API_KEY))
+    # gpt-4.1-mini for the judge, as in tests/test_rag_eval.py (a reasoning model's breaks instructor).
+    judge = llm_factory("gpt-4.1-mini", client=OpenAI(api_key=settings.OPENAI_API_KEY))
     result = evaluate(
         EvaluationDataset(samples=samples), metrics=[Faithfulness(llm=judge)], show_progress=False
     )
