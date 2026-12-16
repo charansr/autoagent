@@ -4,16 +4,19 @@ scoring/."""
 
 import asyncio
 import hashlib
+import logging
 import statistics
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from app.repositories.scores_repository import ScoreRecord
 from app.services.complaints import complaint_baseline
+from app.services.llm import ExtractionResult
 from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
 from scoring.reliability import reliability_subscore
@@ -24,6 +27,19 @@ from scoring.risk_score import risk_score
 RELIABILITY_SOURCES = ("reddit",)
 EP = "/api/v1/analyze"  # llm_usage.endpoint label
 CACHE_TTL = timedelta(hours=24)  # PRD §12.4
+logger = logging.getLogger(__name__)
+
+
+async def _degrade(coro, fallback, what: str):
+    """An LLM hiccup must not 500 the whole scorecard: log the exception type only (messages can
+    carry keys) and fall back so the affected sub-score is excluded."""
+    try:
+        return await coro
+    except HTTPException:
+        raise  # budget / quota gates are the caller's decision, not a degradation
+    except Exception as e:
+        logger.warning("%s failed (%s); continuing without it", what, type(e).__name__)
+        return fallback
 
 
 class ListingPayload(BaseModel):
@@ -101,7 +117,11 @@ class Analyzer:
             mpg,
             gas,
         ) = await asyncio.gather(
-            self.llm.extract_features(listing.description, endpoint=EP, user_id=user_id),
+            _degrade(
+                self.llm.extract_features(listing.description, endpoint=EP, user_id=user_id),
+                ExtractionResult(),
+                "feature extraction",
+            ),
             self.nhtsa.get_complaint_count(listing.make, listing.model, listing.year),
             self.nhtsa.get_recalls(listing.make, listing.model, listing.year),
             self.comps.get_comp_set(listing.make, listing.model, listing.year),
@@ -109,7 +129,9 @@ class Analyzer:
             self.fuel.mpg(listing.make, listing.model, listing.year),
             self.fuel.gas_price(zip_code),
         )
-        signals = await self._reliability_signals(listing, user_id)
+        signals = await _degrade(
+            self._reliability_signals(listing, user_id), None, "reliability signals"
+        )
         reliability = (
             reliability_subscore(signals, complaint_count or 0) if signals is not None else None
         )
