@@ -6,7 +6,7 @@
 set -u
 cd "$(dirname "$0")/.."
 MAX=${1:-8}
-FLAGS=${CLAUDE_FLAGS:---permission-mode acceptEdits}
+FLAGS=${CLAUDE_FLAGS:---dangerously-skip-permissions}
 mkdir -p .orchestrator
 for i in $(seq 1 "$MAX"); do
   rm -f .orchestrator/status
