@@ -1,12 +1,12 @@
 import { defineManifest } from "@crxjs/vite-plugin";
 import { loadEnv } from "vite";
+import { resolveOrigins } from "./manifest.origins";
 
 export default defineManifest(({ mode }) => {
   // Build-time values (vite doesn't put .env into process.env): dev talks to localhost,
   // prod to the Railway URL. process.env wins so scripts/CI can override per build.
   const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env };
-  const apiOrigin = env.VITE_API_ORIGIN ?? "http://localhost:8000";
-  const supabaseOrigin = env.VITE_SUPABASE_URL ? new URL(env.VITE_SUPABASE_URL).origin : "https://*.supabase.co";
+  const { apiOrigin, supabaseOrigin } = resolveOrigins(env, mode);
   return {
   manifest_version: 3,
   name: "AutoAgent",
