@@ -44,3 +44,34 @@ def test_enqueue_failure_in_scrape_search_continues(monkeypatch):
 def test_beat_entry_expires_after_one_interval():
     entry = worker.celery.conf.beat_schedule["proactive-search"]
     assert entry["options"] == {"expires": entry["schedule"]}
+
+
+def test_smtp_starttls_verifies_the_certificate(monkeypatch):
+    import ssl
+
+    from app.clients import email
+
+    seen = {}
+
+    class FakeSMTP:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def starttls(self, **kw):
+            seen.update(kw)
+
+        def login(self, *a):
+            pass
+
+        def send_message(self, m):
+            pass
+
+    monkeypatch.setattr(email.smtplib, "SMTP", FakeSMTP)
+    email.Mailer("h", 587, "u", "p", "me@x.com").send("a@x.com", "s", "b")
+    assert isinstance(seen["context"], ssl.SSLContext)
