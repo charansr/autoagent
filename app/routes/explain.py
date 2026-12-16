@@ -19,11 +19,7 @@ class ExplainResponse(BaseModel):
     explanation: dict  # {"narrative": "<three short paragraphs>"}
 
 
-@router.post(
-    "/api/v1/listings/{listing_id}/explain",
-    response_model=ExplainResponse,
-    dependencies=[Depends(require_llm_budget)],
-)
+@router.post("/api/v1/listings/{listing_id}/explain", response_model=ExplainResponse)
 async def explain_listing(
     request: Request,
     listing_id: str,
