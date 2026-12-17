@@ -768,7 +768,7 @@ ALL_CASES = [
 # ---------------------------------------------------------------------------
 # Cases 21-50: one input moved at a time from the base car. Their ranges were taken from the
 # formulas' output when written (scores +/-4, cost +/-$25), so they catch drift; they are not an
-# independent judgement of what the number *should* be. NOT YET REVIEWED BY A PERSON.
+# independent judgement of what the number *should* be. Accepted as-is by the owner on 2026-12-17.
 # ---------------------------------------------------------------------------
 SWEEP = [
     (

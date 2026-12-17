@@ -87,7 +87,7 @@ The browser's `EventSource` only does GET, so `POST /api/v1/chat` (`app/routes/c
 
 ## Evaluation
 
-- **Scoring golden set:** 50 cases in `tests/test_scoring_regression.py` with expected score ranges, plus direction checks (a lower price must not lower the Deal Score, more complaints must not raise the Risk Score). Cases 21-50 are snapshots of current behaviour, not independently derived answers.
+- **Scoring golden set:** 50 cases in `tests/test_scoring_regression.py` with expected score ranges, plus direction checks (a lower price must not lower the Deal Score, more complaints must not raise the Risk Score). Cases 21-50 are snapshots of current behaviour, accepted by the owner as-is, not independently derived answers.
 - **RAG golden set:** 50 questions in `eval/golden_rag_questions.json`, scored with RAGAS in `tests/test_rag_eval.py`. The gate is context_recall >= 0.70. Measured on all 50 with a live judge: context_recall 0.707 (precision 0.808), a thin margin over the gate. The original 20 score 0.758; the 30 added later are unreviewed and average about 0.67. Nothing was tuned to pass.
 - **Test counts:** 264 pytest, 85 extension Vitest, 28 web Vitest, 12 extension Playwright e2e (real Chromium against fixtures and an API stub), 4 web Playwright e2e (real API and Postgres).
 
@@ -137,7 +137,7 @@ Copy `.env.example` to `.env`; each key has a comment saying where to get it. Re
 - The original Supabase project has not been restored, so nothing here has run against hosted Supabase. Local runs use the dev auth stand-in.
 - Live Apify and SMTP are untested. The Apify actors' response shape is covered by mocks and by `scripts/dev_openai.py`. At the default 2 hour interval one search costs roughly $0.60 a day in Apify credit.
 - The mileage sub-score differs from the formula in the product requirements doc; which one is right is waiting on an owner decision.
-- Scoring golden cases 21-50 are snapshots of current output. They catch unintended change, not wrong formulas.
+- Scoring golden cases 21-50 are snapshots of current output (accepted by the owner). They catch unintended change, not wrong formulas. The Deal Score mileage sub-score deliberately uses mileage only, not the PRD's price-deviation formula (see `scoring/deal_score.py`).
 - Known scoring weaknesses: missing data can lift the Risk Score toward "low risk", and a suspiciously cheap price can score as a great deal.
 - The reliability sub-score is effectively off until a model-level reliability source exists, because no Reddit chunk is tagged with a model.
 - fueleconomy.gov MPG lookups are tested with a mock only.
