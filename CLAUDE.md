@@ -28,7 +28,7 @@ Everything in BUILD_PLAN.md through Phase 8 is built and merged to `main` (check
 - **API:** FastAPI (`app/main.py`), asyncpg repositories, one `LLMService` gateway (timeouts, usage logging, $5/day breaker backed by a Redis counter), `Analyzer` shared by the API and the worker, SSE copilot (LangGraph), preferences and alerts routes. Auth: Supabase JWTs via JWKS.
 - **Worker:** Celery queues scrape/score/notify, beat every 2h, Apify + SMTP clients, dead-letter `failed_jobs`.
 - **Data:** Alembic migrations 0001-0009; pgvector RAG over Reddit + NHTSA complaints.
-- **Scoring:** pure functions in `scoring/`; 50-case regression set (cases 21-50 are unreviewed snapshots).
+- **Scoring:** pure functions in `scoring/`; 50-case regression set (cases 21-50 are owner-accepted snapshots; the mileage sub-score deliberately differs from PRD Appendix A step 4).
 - **Clients:** `packages/shared` (UI, API client, transport), MV3 extension, web app.
 - **Models:** mini tier `gpt-4.1-mini`, full tier `gpt-5.4-nano`, RAGAS judge `gpt-4.1-mini` (OpenAI retired the `*-nano` defaults).
 - **Eval:** RAGAS context_recall 0.707 over 50 questions (gate 0.70).

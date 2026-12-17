@@ -105,22 +105,14 @@ def deal_score(
     dom_sub = 100 * (1 / (1 + exp(-0.1 * (days_on_market - 14))))
 
     # -----------------------------------------------------------------------
-    # Step 4: Mileage-adjusted price deviation (weight 0.15).
+    # Step 4: Mileage sub-score (weight 0.15).
     #
-    # A car at market price with 30k miles is a better deal than one at the
-    # same price with 90k miles. This sub-score adjusts for that.
-    #
-    # expected_price = what you'd expect to pay given this car's mileage
-    #   vs. the YMM average mileage/price.
-    #
-    # price_deviation = how far the actual price is from expected.
-    #   Positive deviation (cheaper than expected) → good deal.
-    #   Negative deviation (more expensive than expected) → bad deal.
-    #
-    # mileage_sub = clip(50 + price_deviation * 200, 0, 100)
-    #   At expected price: 50 (neutral).
-    #   25% below expected: 50 + 0.25*200 = 100 (great deal).
-    #   25% above expected: 50 - 0.25*200 = 0 (overpriced for mileage).
+    # DELIBERATE DEVIATION from PRD Appendix A step 4 (owner decision 2026-12-17).
+    # The PRD scores price deviation from a mileage-scaled expected price
+    # (expected = ymm_avg_price * miles/avg_miles). That formula runs backwards (more miles
+    # raises the expected price) and divides by zero at 0 miles, so we score mileage alone:
+    # price is already covered by the local and national percentile terms.
+    # ymm_avg_price is therefore unused here. Revisit with a corrected formula if wanted.
     # -----------------------------------------------------------------------
     # Fewer miles than YMM average = better condition → sub > 50.
     # More miles = more worn → sub < 50. At 0 miles, delta_ratio=1 → sub=100.
