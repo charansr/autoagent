@@ -139,4 +139,4 @@ Branch `phase-0-hygiene`; one PR per item, merged into it.
 - **Found by live run:** OpenAI retired `gpt-5-nano` and `gpt-4.1-nano`; every LLM call and the RAGAS gate failed (RAGAS returned NaN, not a loud error). Defaults moved to `gpt-4.1-mini` / `gpt-5.4-nano`; judge `gpt-4.1-mini`.
 - **Eval:** RAGAS context_recall 0.707 / precision 0.808 on 50 questions (gate 0.70, unchanged). Original 20: 0.758. The 30 new questions are unreviewed.
 - **Not run:** live Apify/SMTP/EIA, fueleconomy.gov real response, live Supabase, deployment.
-- **Open:** Deal Score mileage formula vs PRD; snapshot golden cases 21-50; deferred review items (see HANDOFF).
+- **Decided 2026-12-17:** keep the mileage-only sub-score (documented deviation from PRD step 4, whose formula runs backwards); accept golden cases 21-50 as snapshots. **Open:** the 30 new RAG questions are still unreviewed; deferred review items (see HANDOFF).
