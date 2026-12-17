@@ -33,7 +33,7 @@ Everything in BUILD_PLAN.md through Phase 8 is built and merged to `main` (check
 - **Models:** mini tier `gpt-4.1-mini`, full tier `gpt-5.4-nano`, RAGAS judge `gpt-4.1-mini` (OpenAI retired the `*-nano` defaults).
 - **Eval:** RAGAS context_recall 0.707 over 50 questions (gate 0.70).
 
-Open items for the owner: Deal Score mileage sub-score vs PRD Appendix A, review of golden cases/questions, restoring Supabase, live Apify/SMTP, deployment.
+Open items for the owner: review of the 30 new RAG questions, restoring Supabase, live Apify/SMTP, deployment.
 
 ## Non-negotiable architecture rules
 
