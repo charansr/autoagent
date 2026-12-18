@@ -32,7 +32,13 @@ from app.services.llm import LLMService
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
-    app.state.pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL, command_timeout=30)
+    app.state.pool = await asyncpg.create_pool(
+        dsn=settings.DATABASE_URL,
+        min_size=settings.DB_POOL_MIN,
+        max_size=settings.DB_POOL_MAX,
+        statement_cache_size=settings.DB_STATEMENT_CACHE_SIZE,
+        command_timeout=30,
+    )
     app.state.jwks = fetch_jwks(settings.jwks_url)  # raises: no keys means no auth, fail loudly
     app.state.jwks_fetched_at = time.monotonic()
     app.state.nhtsa = NHTSAClient()

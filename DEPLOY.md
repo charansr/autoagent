@@ -36,3 +36,14 @@ Load `extension/dist` unpacked to try it, or upload the zip to the Chrome Web St
 ## 5. GitHub
 Repo secrets `DATABASE_URL`, `OPENAI_API_KEY`, `SUPABASE_URL` enable `.github/workflows/eval.yml`
 (nightly RAGAS gate and copilot sample); without them it fails on purpose.
+
+## Deployed on Vercel (free; what is live)
+- **API:** `scripts/deploy_api.sh --prod` stages `app/`, `scoring/` and `requirements.txt` and deploys them as the
+  `autoagent-api` project (https://autoagent-api.vercel.app). Runtime env vars live in that project: `DATABASE_URL`
+  (Supabase **transaction pooler**, port 6543), `SUPABASE_URL`, `OPENAI_API_KEY`, `CORS_ORIGINS`, `WEB_URL`, and
+  `DB_POOL_MIN=1`, `DB_POOL_MAX=3`, `DB_STATEMENT_CACHE_SIZE=0` (the session pooler allows only 15 clients, and
+  each serverless instance would hold 10 of them).
+- **Web:** `autoagent-web` project, deployed from the repo root (https://autoagent-web.vercel.app). `VITE_*` values are
+  passed as build env at deploy time.
+- **Not running:** the Celery worker and beat (no Redis, no `APIFY_TOKEN`, no SMTP), so proactive search and alert emails
+  are off. Per-process counters and quotas apply without `REDIS_URL`; on serverless each instance counts separately.

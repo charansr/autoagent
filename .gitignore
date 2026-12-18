@@ -24,3 +24,6 @@ web/.env.*
 web/dist/
 web/test-results/
 extension/*.zip
+.deploy/
+.vercel
+supabase/.temp/

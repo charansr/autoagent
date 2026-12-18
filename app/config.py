@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     DAILY_LLM_BUDGET_USD: float = 5.0
     # Free key from eia.gov/opendata; without it fuel cost uses a national estimate.
     EIA_API_KEY: str | None = None
+    # Connection pool. Defaults are asyncpg's. Behind Supabase's transaction pooler (port 6543, what
+    # serverless needs: each instance would otherwise hold 10 of the session pooler's 15 slots) use
+    # DB_POOL_MIN=1, DB_POOL_MAX=3, DB_STATEMENT_CACHE_SIZE=0 (it cannot keep prepared statements).
+    DB_POOL_MIN: int = 10
+    DB_POOL_MAX: int = 10
+    DB_STATEMENT_CACHE_SIZE: int = 100
     # Redis holds quotas, the spend counter and the Celery queues. Without it (local dev) the
     # API keeps counters in memory and there is no background worker.
     REDIS_URL: str | None = None
