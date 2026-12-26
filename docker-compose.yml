@@ -1,6 +1,6 @@
 # Local stack: Postgres with pgvector (stands in for Supabase) and Redis (Celery broker, quotas).
 # `docker compose up -d` starts just those two. `--profile app` also runs the API, the Celery
-# worker and beat, and Flower (http://localhost:55550) from the production image.
+# workers and beat, and Flower (http://localhost:55550) from the production image.
 x-app: &app
   build: .
   profiles: [app]
@@ -25,7 +25,11 @@ services:
     ports: ["127.0.0.1:8000:8000"]
   worker:
     <<: *app
-    command: celery -A app.worker worker -Q scrape,score,notify --concurrency=2 --loglevel=info
+    command: celery -A app.worker worker -Q scrape,score --concurrency=2 --loglevel=info
+  notifier:
+    <<: *app
+    # Its own process, so slow scrapes can never hold up email.
+    command: celery -A app.worker worker -Q notify --concurrency=1 --loglevel=info
   beat:
     <<: *app
     # Exactly one beat, or every schedule fires twice.
