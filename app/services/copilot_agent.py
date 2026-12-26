@@ -1,7 +1,7 @@
 """The copilot: a LangGraph ReAct loop (model -> tools -> model ...) over the gateway.
 
 We hand-build the graph instead of using a prebuilt agent so every model call goes through
-LLMService.chat_stream (rule 6: usage logging + budget) and so the loop limits are explicit."""
+LLMService.chat_stream (usage logging and budget) and so the loop limits are explicit."""
 
 import json
 import operator
@@ -32,12 +32,12 @@ Listing: {title} | ${price:,.0f} | {mileage:,} miles | {platform}
 Listing id (for tools only, never show it): {listing_id}\nScorecard:\n{scorecard}"""
 
 # Draft requests must go through seller_drafter: it computes the counter-offer and the VIN ask in
-# Python (PRD 7.5). A model-written draft could invent a price. Two gates enforce it:
+# Python. A model-written draft could invent a price. Two gates enforce it:
 # (1) wants_draft() -> the first model call is forced to call the tool (tool_choice);
 # (2) the tool's body is returned verbatim, so the model never gets to rewrite its numbers.
 _DRAFT_RE = re.compile(
     r"\bdraft\b|\b(write|compose|send)\b.*\b(message|e-?mail|text|note|reply|offer)\b"
-    r"|\b(message|e-?mail|contact|text)\b.*\b(seller|owner)\b",
+    r"|(?<!should i )\b(message|e-?mail|contact|text)\s+(the|this|my)\s+(seller|owner)\b",
     re.I,
 )
 FORCE_DRAFT = {"type": "function", "function": {"name": "seller_drafter"}}

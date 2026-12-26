@@ -1,9 +1,10 @@
-"""The copilot's seven tools (PRD §7.4). Each is a thin wrapper over an existing service or
+"""The copilot's seven tools. Each is a thin wrapper over an existing service or
 repository with a Pydantic input schema. Tools return structured data and never invent numbers:
 anything numeric comes from the DB, NHTSA, or a pure scoring function."""
 
 import dataclasses
 import json
+import logging
 import statistics
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -12,10 +13,17 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from app.clients.fuel import fallback_mpg
+from app.clients.nhtsa import NHTSAClient
+from app.repositories.embedding_repository import EmbeddingRepository
+from app.repositories.listing_repository import ListingRecord, ListingRepository
+from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.scores_repository import ScoreRecord, ScoresRepository
 from app.services import listing_actions
+from app.services.llm import LLMService
 from app.services.retriever import ListingRetriever
-from scoring.cost import monthly_cost
+from scoring.cost import GAS_PRICE_PER_GALLON, monthly_cost
 
+logger = logging.getLogger(__name__)
 MAX_RESULT_CHARS = 6000  # keep one noisy tool from flooding the context window
 
 
@@ -23,15 +31,15 @@ MAX_RESULT_CHARS = 6000  # keep one noisy tool from flooding the context window
 class ToolContext:
     """Everything a tool may touch, for one chat request. Injected, never global."""
 
-    listing: Any  # ListingRecord
-    scores: Any  # ScoreRecord
+    listing: ListingRecord
+    scores: ScoreRecord
     user_id: str
-    llm: Any
-    nhtsa: Any
-    comps_repo: Any
-    embedding_repo: Any
-    listing_repo: Any
-    scores_repo: Any
+    llm: LLMService
+    nhtsa: NHTSAClient
+    comps_repo: MarketCompsRepository
+    embedding_repo: EmbeddingRepository
+    listing_repo: ListingRepository
+    scores_repo: ScoresRepository
 
 
 @dataclass
@@ -54,13 +62,15 @@ class Tool:
 
     async def run(self, raw_args: str, ctx: ToolContext) -> dict:
         """Never raises: a bad call or a failing dependency becomes {"error": ...} the model can
-        read and recover from (CLAUDE.md rule 7: degrade, don't fail the request)."""
+        read and recover from, so one broken tool does not end the conversation."""
         try:
             args = self.input_model.model_validate_json(raw_args or "{}")
             result = await self.fn(args, ctx)
         except ValidationError as e:
             return {"error": f"invalid arguments: {e.errors(include_url=False)}"}
         except Exception as e:  # noqa: BLE001
+            # Type only: messages can carry credentials or listing text.
+            logger.warning("copilot tool %s failed (%s)", self.name, type(e).__name__)
             return {"error": f"{self.name} failed: {type(e).__name__}"}
         return (
             result
@@ -110,8 +120,8 @@ async def vin_lookup(a: VinArgs, ctx: ToolContext):
 
 
 async def market_pricing(_: NoArgs, ctx: ToolContext):
-    l = ctx.listing  # noqa: E741
-    comp_set = await ctx.comps_repo.get_comp_set(l.make, l.model, l.year)
+    listing = ctx.listing
+    comp_set = await ctx.comps_repo.get_comp_set(listing.make, listing.model, listing.year)
     prices = comp_set.prices
     if not prices:
         return {"comp_count": 0, "note": "insufficient data: no comparable listings stored"}
@@ -122,8 +132,8 @@ async def market_pricing(_: NoArgs, ctx: ToolContext):
         "median": round(statistics.median(prices)),
         "min": min(prices),
         "max": max(prices),
-        "listing_price": l.price,
-        "pct_vs_average": round((l.price - avg) / avg * 100, 1),
+        "listing_price": listing.price,
+        "pct_vs_average": round((listing.price - avg) / avg * 100, 1),
         "basis": (
             f"same model, nearby years {comp_set.years_used}, prices adjusted for age"
             if comp_set.nearby
@@ -133,9 +143,9 @@ async def market_pricing(_: NoArgs, ctx: ToolContext):
 
 
 async def rag_retrieval(a: QueryArgs, ctx: ToolContext):
-    l = ctx.listing  # noqa: E741
+    listing = ctx.listing
     retriever = ListingRetriever(
-        repo=ctx.embedding_repo, llm=ctx.llm, make=l.make, model=l.model, year=l.year,
+        repo=ctx.embedding_repo, llm=ctx.llm, make=listing.make, model=listing.model, year=listing.year,
         user_id=ctx.user_id,
     )  # fmt: skip
     docs = await retriever.ainvoke(a.query)
@@ -160,28 +170,30 @@ async def listing_parser(a: TextArgs, ctx: ToolContext):
 
 
 async def cost_estimator(a: CostArgs, ctx: ToolContext):
-    l = ctx.listing  # noqa: E741
-    r = monthly_cost(
-        listing_price=l.price,
-        epa_combined_mpg=fallback_mpg(l.make, l.model),
-        vehicle_year=l.year,
-        vehicle_class=None,
-        make=l.make,
-        model=l.model,
+    listing = ctx.listing
+    # The same MPG, gas price and vehicle class the scorecard used, so the two agree.
+    inputs = (ctx.scores.score_components_json or {}).get("inputs", {})
+    vehicle_class = inputs.get("vehicle_class")
+    cost = monthly_cost(
+        listing_price=listing.price,
+        epa_combined_mpg=inputs.get("mpg") or fallback_mpg(listing.make, listing.model),
+        vehicle_year=listing.year,
+        vehicle_class=vehicle_class,
+        make=listing.make,
+        model=listing.model,
         user_monthly_miles=a.monthly_miles,
         user_age_bracket=a.age_bracket,
+        gas_price=inputs.get("gas_price") or GAS_PRICE_PER_GALLON,
     )
-    return {
-        **dataclasses.asdict(r),
-        "note": "estimate; vehicle class unknown so insurance is generic",
-    }
+    note = "estimate" if vehicle_class else "estimate; body type unknown so insurance is generic"
+    return {**dataclasses.asdict(cost), "note": note}
 
 
 async def seller_drafter(a: DraftArgs, ctx: ToolContext):
-    l = ctx.listing  # noqa: E741
-    comp_set = await ctx.comps_repo.get_comp_set(l.make, l.model, l.year)
+    listing = ctx.listing
+    comp_set = await ctx.comps_repo.get_comp_set(listing.make, listing.model, listing.year)
     return await listing_actions.draft_seller_message(
-        ctx.llm, l, ctx.scores, comp_set.prices, goal=a.goal, user_id=ctx.user_id
+        ctx.llm, listing, ctx.scores, comp_set.prices, goal=a.goal, user_id=ctx.user_id
     )
 
 
