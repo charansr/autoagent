@@ -54,7 +54,7 @@ class Scores:
 class Comps:
     added = 0
 
-    async def get_comp_set(self, *a):
+    async def get_comp_set(self, *a, **kw):
         return build_comp_set(
             [
                 {"year": 2015, "price": p, "mileage_bucket": 80_000}
@@ -206,6 +206,10 @@ async def test_llm_failures_degrade_instead_of_failing_the_analysis():
         {"make": "m" * 61},
         {"description": "d" * 10_001},
         {"url": "https://www.cars.com/" + "a" * 2000},
+        {"user_monthly_miles": -1},
+        {"user_monthly_miles": 20_001},
+        {"mileage": 10**9},
+        {"price": 1e12},
     ],
 )
 def test_listing_payload_rejects_unbounded_or_foreign_input(bad):
