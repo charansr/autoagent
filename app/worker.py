@@ -56,6 +56,7 @@ celery.conf.update(
     task_ignore_result=True,
     # Acknowledge after the work, so a killed worker's task is redelivered (tasks are idempotent).
     task_acks_late=True,
+    task_reject_on_worker_lost=True,  # late acks alone do not cover a killed pool process
     worker_prefetch_multiplier=1,
     task_time_limit=330,
 )
