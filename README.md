@@ -1,143 +1,131 @@
 # AutoAgent
 
-AutoAgent is a used-car research assistant. A Chrome extension and a web app show a Deal Score, a Risk Score and a True Monthly Cost, plus a streaming AI copilot, on Craigslist and Cars.com listings, and a proactive search emails you when a matching car shows up.
+[![CI](https://github.com/charansr/autoagent/actions/workflows/ci.yml/badge.svg)](https://github.com/charansr/autoagent/actions/workflows/ci.yml)
 
-The main design rule: **scores are deterministic Python functions. The LLM never outputs a score.** It extracts structured facts from listing text, writes explanations, and chats. Any number you see comes from code in `scoring/` that you can unit test.
+**An AI research assistant for used-car buyers.** AutoAgent reads a Craigslist or Cars.com listing and answers three questions: is the price good, is the car risky, and what will it really cost per month? It runs as a Chrome extension on the listing page and as a web app for saving, comparing and tracking cars.
 
-## Screenshots
+![Listing page: scorecard, score explanation, copilot answer and seller draft](assets/screenshots/listing.png)
 
-![Landing page](assets/screenshots/landing.png)
-![Saved-listings dashboard](assets/screenshots/dashboard.png)
-![Listing detail with scorecard and copilot](assets/screenshots/listing.png)
-![Dashboard with a proactive-search alert](assets/screenshots/dashboard-alert.png)
-![Saved searches](assets/screenshots/searches.png)
+*A demo listing. The explanation, copilot answer and seller draft are unedited model output; the complaints come from NHTSA data through retrieval.*
+
+## Highlights
+
+- **The LLM never produces a score.** It extracts structured facts from listing text. Pure Python functions turn those facts into numbers that can be tested and reproduced.
+- **An agent with hard limits.** The LangGraph copilot has seven typed tools, at most five tool rounds and duplicate-call detection. Counter-offers are computed in Python, and the model cannot reword them.
+- **RAG with metadata filtering.** About 20,700 chunks of NHTSA complaints and Reddit posts sit in pgvector, filtered by make, model and year before ranking. Retrieval is scored with RAGAS on 50 questions.
+- **LLM spend is bounded.** Every call goes through one gateway that logs tokens and cost and stops at a daily budget, including calls the user abandons mid-stream.
+- **One scoring pipeline, two entry points.** The API and the Celery workers share the same `Analyzer`, so a car scores the same wherever it is seen.
+- **Types flow end to end.** Pydantic models generate the OpenAPI spec, which generates the TypeScript types. CI fails if they drift.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  EXT[Chrome extension<br/>MV3 + React] -->|via service worker| API
-  WEB[Web app<br/>React + Vite] -->|fetch / SSE over POST| API
-  API[FastAPI] --> PG[(Postgres + pgvector<br/>Supabase)]
-  API --> REDIS[(Redis<br/>broker, counters)]
+  subgraph Clients
+    EXT[Chrome extension<br/>MV3, React]
+    WEB[Web app<br/>React, Vite]
+  end
+  subgraph Backend
+    API[FastAPI]
+    BEAT[Celery beat]
+    WORKER[Celery workers<br/>scrape, score, notify]
+  end
+  subgraph Data
+    PG[(Postgres + pgvector)]
+    REDIS[(Redis)]
+  end
+  EXT -->|REST, SSE| API
+  WEB -->|REST, SSE| API
+  API --> PG
+  API --> REDIS
   API --> OAI[OpenAI]
-  API -.traces.-> LS[LangSmith]
-  API --> NHTSA[NHTSA, EIA,<br/>fueleconomy.gov]
-  BEAT[Celery beat<br/>every 2h] --> REDIS
-  REDIS --> WORKER[Celery worker<br/>queues scrape, score, notify]
-  WORKER --> APIFY[Apify<br/>Craigslist and Cars.com actors]
+  API --> GOV[NHTSA, EIA,<br/>fueleconomy.gov]
+  BEAT --> REDIS --> WORKER
   WORKER --> PG
   WORKER --> OAI
-  WORKER --> SMTP[SMTP<br/>alert email]
+  WORKER --> GOV
+  WORKER --> APIFY[Apify scrapers]
+  WORKER --> SMTP[Email]
 ```
 
-Everything in the diagram is built and covered by tests. Live Apify, live SMTP and a hosted Supabase project have not been exercised; local runs use Postgres in Docker and stand-in servers (see "Run it locally").
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) follows each request through the system. [docs/ENGINEERING_NOTES.md](docs/ENGINEERING_NOTES.md) covers design decisions, benchmarks and known limitations.
 
-## Stack
+## Tech stack
 
-| Layer | Tech |
+| Layer | Technology |
 | --- | --- |
-| API | Python 3.13, FastAPI, asyncpg (no ORM), Pydantic v2, slowapi |
-| Data | Postgres 16 with pgvector (HNSW index), Alembic migrations |
-| Auth | Supabase Auth JWTs, validated against the JWKS (ES256) |
-| LLM | OpenAI SDK behind one gateway (`LLMService`), `text-embedding-3-small`, LangSmith tracing |
-| RAG / agent | LangChain retriever wrapper, LangGraph copilot agent |
-| Background | Celery + Beat + Flower, Redis, Apify, SMTP |
-| Extension | Chrome MV3, TypeScript (strict), React, Vite |
-| Web app | React 18, Vite, Tailwind, Zustand |
-| Shared UI | `packages/shared` (npm workspace): API client, SSE parser, scorecard components |
-| Tests | pytest, RAGAS, Vitest + React Testing Library, Playwright |
+| API | Python 3.13, FastAPI, Pydantic v2, asyncpg |
+| Data | Postgres 16, pgvector, Alembic, row-level security |
+| AI | OpenAI, LangGraph, LangChain retriever, RAGAS, LangSmith |
+| Background jobs | Celery, Redis, Apify, SMTP |
+| Extension | Chrome Manifest V3, TypeScript (strict), React 18, Shadow DOM |
+| Web | React 18, Vite, Tailwind CSS, Zustand |
+| Auth | Supabase Auth, ES256 JWTs verified against the JWKS |
+| Quality | pytest, Vitest, React Testing Library, Playwright, ruff, ESLint, GitHub Actions |
 
-## How a request flows
+## How it works
 
-### Opening a listing: scorecard
+**Scoring a listing.** The extension scrapes the page and sends it to `POST /api/v1/analyze`. The API gathers its inputs concurrently: facts extracted by the LLM, NHTSA complaint counts, comparable prices, MPG and local gas price. The functions in [`scoring/`](scoring) compute the results. If a source is down, its sub-score is left out and the scorecard says so.
 
-1. A content script in `extension/src/content/` reads the page with the per-site scrapers in `extension/src/scrapers/` (selector config plus pure text parsers).
-2. The sidebar UI calls the shared client (`packages/shared/src/client.ts`). In the extension the transport sends the call to the service worker (`extension/src/background/service_worker.ts`), which attaches the auth token and calls `POST /api/v1/analyze`.
-3. `app/routes/analyze.py` applies the per-IP rate limit and a 24 hour cache keyed on the listing URL, then hands off to `app/services/analysis.py`.
-4. The analyzer runs enrichment concurrently: LLM feature extraction from the description (`app/services/llm.py`), NHTSA recalls and complaints, market comps and RAG retrieval from Postgres, gas price and MPG.
-5. The pure functions in `scoring/` (`deal_score.py`, `risk_score.py`, `cost.py`) turn those inputs into the three numbers. Missing inputs are labelled "estimated" or "insufficient data" and risk weights are redistributed, rather than failing the request.
-6. The result is stored (`scores`, `listings`) through the repository classes in `app/repositories/` and returned. `POST /api/v1/listings/{id}/explain` adds an LLM-written explanation of the scores, cached in `scores.explain_json`.
+| Score | Built from |
+| --- | --- |
+| **Deal** (0-100) | Price percentile against comparable cars, days on market, mileage |
+| **Risk** (0-100, higher is safer) | Complaints against the same model's neighbouring years, owner count, accident history |
+| **True monthly cost** | Loan, fuel, insurance, maintenance, depreciation |
 
-### Copilot: SSE over POST
+**Asking the copilot.** `POST /api/v1/chat/{listing_id}` streams server-sent events while the agent looks up prices, searches owner complaints, decodes VINs, re-estimates costs, compares cars or drafts a message to the seller.
 
-The browser's `EventSource` only does GET, so `POST /api/v1/chat` (`app/routes/chat.py`) returns a `StreamingResponse` of server-sent events and the client reads it with `fetch` and a `ReadableStream` (`packages/shared/src/sse.ts`, `useCopilot.ts`). The route runs the LangGraph agent in `app/services/copilot_agent.py`, whose tools (`copilot_tools.py`) read the scored listing, comps and the RAG corpus. It sends a heartbeat while the model thinks, saves each turn, and enforces per-user hourly and daily chat limits and the LLM budget. Thumbs up or down is stored through `/api/v1/feedback`.
+**Proactive search.** Users save a search. Celery beat scrapes on a schedule, scores new listings, matches them against saved preferences and emails each match once.
 
-### Proactive search
+| Dashboard | Saved searches |
+| --- | --- |
+| ![Dashboard with an alert for a new match](assets/screenshots/dashboard-alert.png) | ![Saved searches](assets/screenshots/searches.png) |
 
-1. You save a search (`/api/v1/preferences`, web "Searches" page).
-2. Celery beat fires `scrape_listings` in `app/worker.py` every `SCRAPE_INTERVAL_HOURS` (default 2). It groups saved searches so one Apify scrape per (car, area) is shared between users.
-3. Results are normalised (`app/services/proactive.py` drops anything that is not clearly that car) and each listing is queued on `score`, where the same `Analyzer` the API uses scores it.
-4. Matching listings are written to `alerts`, unique per (user, listing), so a retry or a second run cannot double-send.
-5. The `notify` queue sends an email through `app/clients/email.py` (plain SMTP), and the dashboard shows an alert banner.
-6. Failures retry with backoff and finally land in the `failed_jobs` dead-letter table.
+## Testing and evaluation
 
-## Key decisions and trade-offs
+| Suite | What it covers |
+| --- | --- |
+| 275 pytest unit tests | Scoring, agent loop, gateway, budget, quotas, worker |
+| 50 golden scoring cases | Expected score ranges, plus checks that each input moves its score the right way |
+| 10 integration tests | Repository SQL and the full analysis pipeline on real Postgres |
+| 102 Vitest tests | Extension and web components, scrapers, auth, streaming |
+| 16 Playwright tests | The real extension in Chromium; the web app with a real API, Postgres, Redis and Celery worker |
+| RAGAS, 50 questions | Context recall 0.707, precision 0.808 (gate: recall of at least 0.70) |
 
-- **Deterministic scoring.** Scores are pure functions, so they are testable, explainable and stable between runs. The cost is that the LLM only supplies structured signals (for example "seller mentions rust"), and a formula can be wrong in ways a model would paper over. When the LLM feeds a score it extracts signals and Python maps them to a number.
-- **One LLM gateway.** Every chat and embedding call goes through `LLMService`, which reads the model per tier from settings, logs tokens and cost to `llm_usage`, and enforces a $5/day circuit breaker that returns HTTP 503 with a reset time. Spend is counted in a Redis counter in front of the `llm_usage` sum; Postgres stays the record and is the fallback if Redis is down. The breaker fails closed, per-user quotas fail open.
-- **Repository pattern, no ORM.** asyncpg plus one repository class per entity. Handlers and services contain no SQL, and every query is tested against a real Postgres (`make test-db`). The cost is writing the SQL by hand.
-- **Pydantic to OpenAPI to TypeScript.** Pydantic models are the single source of truth; `make gen-types` dumps the OpenAPI spec and generates `packages/api-types/api.ts`. `make check` fails if the generated file is stale.
-- **SSE over POST, not WebSocket.** The chat is one request with a one-way stream, so plain HTTP is enough, works through ordinary proxies and needs no connection state.
-- **RAG over Reddit and NHTSA complaints.** A corpus of Reddit posts and NHTSA complaint narratives is chunked, embedded and stored in pgvector, with filtered retrieval by make, model and year. A RAGAS context-recall gate on a golden question set guards retrieval changes.
-- **Celery with three queues.** `scrape`, `score` and `notify` are separate so a slow scrape cannot block email. Tasks use late acks and are idempotent (scoring is cached by URL, alerts are unique per user and listing), so redelivery is safe.
-- **Extension service-worker transport.** The content script never sees the auth token. It messages the service worker, which makes the authenticated call. The page's own JavaScript cannot reach the token.
-- **Alembic owns the schema.** Migrations are hand-written, never edited once applied; RLS policies are a migration too.
-- **Infrastructure earned its way in.** Redis and Celery arrived only in the phase that needed them.
-
-## Evaluation
-
-- **Scoring golden set:** 50 cases in `tests/test_scoring_regression.py` with expected score ranges, plus direction checks (a lower price must not lower the Deal Score, more complaints must not raise the Risk Score). Cases 21-50 are snapshots of current behaviour, accepted by the owner as-is, not independently derived answers.
-- **RAG golden set:** 50 questions in `eval/golden_rag_questions.json`, scored with RAGAS in `tests/test_rag_eval.py`. The gate is context_recall >= 0.70. Measured on all 50 with a live judge: context_recall 0.707 (precision 0.808), a thin margin over the gate. The original 20 score 0.758; the 30 added later are unreviewed and average about 0.67. Nothing was tuned to pass.
-- **Test counts:** 264 pytest, 85 extension Vitest, 28 web Vitest, 12 extension Playwright e2e (real Chromium against fixtures and an API stub), 4 web Playwright e2e (real API and Postgres).
+CI runs everything except RAGAS, which calls a paid model and is started by hand. It also runs every migration up, down and up again, and builds the Docker image.
 
 ## Run it locally
 
-You need Docker, Python 3.13, Node 20+ and an OpenAI key only if you want real LLM calls. No Supabase, Apify or SMTP account is needed.
+You need Docker, Python 3.13 and Node 22. No cloud accounts are required; local stand-ins cover auth, OpenAI and Apify.
 
 ```bash
-python3.13 -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt
-npm install
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt && npm install
+cp .env.example .env          # then add an OpenAI key for real answers
 
-make local-up      # Postgres (pgvector) and Redis in Docker, then migrations
-make local-auth    # dev-only stand-in for Supabase Auth (separate terminal)
-make local-api     # API on :8000 (separate terminal)
-npm run dev --workspace web      # web app on :5173
+make local-up                 # Postgres and Redis in Docker, then migrations
+make local-auth               # auth stand-in          (separate terminal)
+make local-api                # API on :8000           (separate terminal)
+npm run dev --workspace web   # web app on :5173
 ```
 
-`scripts/dev_openai.py` is a stand-in for OpenAI and Apify (set `OPENAI_BASE_URL=http://localhost:54331/v1` and `APIFY_BASE_URL=http://localhost:54331`) so the end-to-end tests run for free. `docker compose --profile app up` also runs the API, the Celery worker and beat, and Flower on `localhost:55550` from the production image. `make build-ext` produces an unpacked extension in `extension/dist`.
+`make build-ext` writes an unpacked extension to `extension/dist`. `make check` runs lint, unit tests and the type-freshness check, and `make verify` adds the database and browser suites. Deployment is covered in [DEPLOY.md](DEPLOY.md).
 
-Makefile targets:
+## Repository layout
 
-| Target | What it does |
-| --- | --- |
-| `make test` | pytest plus Vitest for extension and web |
-| `make lint` | ruff, eslint, `tsc --noEmit` |
-| `make gen-types` | regenerate TypeScript types from the OpenAPI spec |
-| `make check` | lint, unit tests, and a check that generated types are fresh |
-| `make test-db` | every repository query against a real Postgres |
-| `make e2e`, `make e2e-web` | extension and web app in a real browser, free |
-| `make verify` | `check` + `test-db` + `e2e` + `e2e-web`; run before calling work done |
-| `make eval` | integration and RAGAS suites; calls real APIs and costs money |
-| `make e2e-live` | real extension against the real API and live sites; a few cents of OpenAI |
-
-## Configuration
-
-Copy `.env.example` to `.env`; each key has a comment saying where to get it. Required: `DATABASE_URL`, `SUPABASE_URL`, `OPENAI_API_KEY`. Optional:
-
-- `APIFY_TOKEN`: proactive search scraping. Without it the worker has nothing to scrape.
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_FROM`: alert email. Unset means the email is logged, not sent.
-- `EIA_API_KEY`: state gas prices. Unset means a national estimate.
-- `REDIS_URL`: unset means in-memory counters and no worker.
-- `LANGSMITH_*`: tracing. Model names, the daily budget and the similarity threshold also have defaults.
-
-## Status and limitations
-
-- Not deployed. The intended targets are Railway (API, workers), Vercel (web) and Supabase, but none is set up.
-- The original Supabase project has not been restored, so nothing here has run against hosted Supabase. Local runs use the dev auth stand-in.
-- Live Apify and SMTP are untested. The Apify actors' response shape is covered by mocks and by `scripts/dev_openai.py`. At the default 2 hour interval one search costs roughly $0.60 a day in Apify credit.
-- The mileage sub-score differs from the formula in the product requirements doc; which one is right is waiting on an owner decision.
-- Scoring golden cases 21-50 are snapshots of current output (accepted by the owner). They catch unintended change, not wrong formulas. The Deal Score mileage sub-score deliberately uses mileage only, not the PRD's price-deviation formula (see `scoring/deal_score.py`).
-- Known scoring weaknesses: missing data can lift the Risk Score toward "low risk", and a suspiciously cheap price can score as a great deal.
-- The reliability sub-score is effectively off until a model-level reliability source exists, because no Reddit chunk is tagged with a model.
-- fueleconomy.gov MPG lookups are tested with a mock only.
+```text
+app/                 FastAPI app and Celery workers
+  routes/            HTTP handlers
+  services/          Analyzer, LLM gateway, copilot agent and tools, budget, quotas
+  repositories/      All SQL, one class per entity
+  clients/           NHTSA, fuel, Apify, SMTP
+scoring/             Pure scoring functions, no I/O
+alembic/versions/    Hand-written migrations
+extension/           Chrome extension
+web/                 Web app
+packages/shared/     API client, SSE parser and UI used by both clients
+packages/api-types/  TypeScript types generated from OpenAPI
+eval/                RAG golden questions
+scripts/             Corpus pipeline, benchmarks, local stand-ins
+tests/               Backend tests
+```

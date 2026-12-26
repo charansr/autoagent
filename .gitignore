@@ -1,5 +1,8 @@
 .env
-docs/
+docs/*
+!docs/ARCHITECTURE.md
+!docs/ENGINEERING_NOTES.md
+CLAUDE.local.md
 data/
 graphify-out/
 .claude/settings.local.json
