@@ -1,4 +1,4 @@
-"""Per-user daily quotas (PRD §12.2). They stop one account from using the whole shared budget."""
+"""Per-user daily quotas. They stop one account from using the whole shared budget."""
 
 import logging
 from datetime import datetime, timedelta

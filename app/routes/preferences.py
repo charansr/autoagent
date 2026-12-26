@@ -1,4 +1,4 @@
-"""Saved searches and the alerts they produce (PRD §7.7). The worker does the searching."""
+"""Saved searches and the alerts they produce. The worker does the searching."""
 
 from datetime import datetime
 

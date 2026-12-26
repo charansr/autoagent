@@ -6,7 +6,7 @@ from redis.asyncio import Redis
 
 
 class MemoryCounters:
-    # ponytail: per-process and reset on restart; set REDIS_URL to share across replicas
+    # Per-process and reset on restart; set REDIS_URL to share across replicas
     def __init__(self, clock=time.monotonic):
         self._clock = clock
         self._data: dict[str, tuple[float, float]] = {}
