@@ -16,10 +16,16 @@ export function ActionBar({ listingId, initialSaved = false }: { listingId: stri
   async function run<T>(kind: "save" | "draft", call: () => Promise<ApiResult<T>>, ok: (d: T) => void) {
     setBusy(kind);
     setFailure(null);
-    const r = await call();
-    if (r.ok) ok(r.data);
-    else setFailure(toFailure(r));
-    setBusy(null);
+    try {
+      const r = await call();
+      if (r.ok) ok(r.data);
+      else setFailure(toFailure(r));
+    } catch {
+      // The extension's message channel rejects if its service worker is torn down mid-call.
+      setFailure({ kind: "other", message: "Something went wrong. Please try again." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (

@@ -8,4 +8,4 @@ export const EXAMPLE: Schemas["ListingResponse"] = {
   scores: { deal_score: 78, risk_score: 83, monthly_cost: 490.61 },
   score_components: { cost: { loan_payment: 173.57, fuel_cost: 109.38, insurance_monthly: 143.0, maintenance_monthly: 33.33, depreciation_monthly: 31.33 }, inputs: { vin_decoded: true } },
   explanation: null,
-}; // fmt: skip
+};

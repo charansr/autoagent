@@ -41,7 +41,7 @@ test.describe("sidebar", () => {
     expect(analyze?.body).toMatchObject({
       url: CL, platform: "craigslist", price: 5500, year: 2007, make: "Toyota", model: "Camry",
       mileage: 158635, user_monthly_miles: 900, user_age_bracket: "25-34",
-    }); // fmt: skip
+    });
   });
 
   test("cars.com: scrapes price, mileage, VIN and history", async ({ ext }) => {

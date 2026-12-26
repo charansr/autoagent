@@ -1,5 +1,5 @@
 // Message contract between UI contexts (content script, popup) and the service worker.
-// The service worker is the only place that holds tokens or calls the API (PRD §10).
+// The service worker is the only place that holds tokens or calls the API.
 import type { Transport } from "@autoagent/shared/client";
 import type { ApiRequest as Request, ApiResult, ChatEvent, ChatStart, Method } from "@autoagent/shared/types";
 

@@ -35,7 +35,7 @@ export const item = (over: Record<string, unknown> = {}) => ({
   id: "a", platform: "craigslist", title: "2015 Honda Civic LX", price: 9000, year: 2015, make: "Honda",
   model: "Civic", mileage: 80000, url: "https://example.test/a", deal_score: 60, risk_score: 90,
   monthly_cost: 500, saved_at: "2026-12-01T00:00:00Z", ...over,
-}); // fmt: skip
+});
 
 export const listing = (over: Record<string, unknown> = {}) => ({
   id: "a", platform: "craigslist", title: "2015 Honda Civic LX", price: 9000, year: 2015, make: "Honda",
@@ -44,4 +44,4 @@ export const listing = (over: Record<string, unknown> = {}) => ({
   scores: { deal_score: 82, risk_score: 41, monthly_cost: 612 },
   score_components: { cost: { loan_payment: 170, fuel_cost: 130 }, inputs: { vin_decoded: true } },
   explanation: null, ...over,
-}); // fmt: skip
+});

@@ -7,12 +7,12 @@ import { fail, fakeTransport, ok, renderAt } from "./fake";
 const search = {
   id: "p1", make: "Honda", model: "Civic", year_min: 2014, year_max: null, price_max: 12000, mileage_max: null,
   radius_miles: 50, min_deal_score: 70, min_risk_score: null, craigslist_site: null, notify_email: true, zip_code: "94568",
-}; // fmt: skip
+};
 
 const alert = {
   id: "a1", listing_id: "L1", title: "2015 Honda Civic LX", price: 9000, url: "https://x.test", deal_score: 82,
   risk_score: 90, monthly_cost: 410, created_at: "2026-12-14T00:00:00Z", opened_at: null,
-}; // fmt: skip
+};
 
 describe("saved searches", () => {
   it("describes each search, says what Craigslist needs, and adds a new one", async () => {
@@ -40,7 +40,7 @@ describe("saved searches", () => {
     expect(t.call).toHaveBeenCalledWith("POST", "/api/v1/preferences", {
       make: "Toyota", model: "Corolla", year_min: null, year_max: null, price_max: null, mileage_max: null,
       radius_miles: 50, min_deal_score: null, min_risk_score: null, craigslist_site: "sfbay", notify_email: true,
-    }); // fmt: skip
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Delete Honda Civic search" }));
     await waitFor(() => expect(screen.queryByText("Honda Civic")).not.toBeInTheDocument());
