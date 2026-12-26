@@ -65,7 +65,7 @@ async def main() -> None:
             make=make, model=model, mileage=miles,
             description=f"Demo listing. {owners} owner(s). {'Minor accident repaired.' if accident else 'No accidents.'}",
         )  # fmt: skip
-        deal = deal_score(price, comps, comps, 14, miles, 95_000, sum(comps) / len(comps))
+        deal = deal_score(price, comps, comps, 14, miles, 95_000)
         risk = risk_score(recalls, 1, complaints, typical, owners, 0.9, accident, 0.9)
         cost = monthly_cost(price, mpg, year, None, make, model, 1000, "25-34")
         # Rebuilt each run so an earlier run's cached explanation can't change what a test sees.
