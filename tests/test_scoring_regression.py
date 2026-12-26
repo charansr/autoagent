@@ -56,7 +56,6 @@ CASE_1 = {
         days_on_market=10,
         listing_mileage=40000,
         ymm_avg_mileage=70000,
-        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -95,7 +94,6 @@ CASE_2 = {
         days_on_market=14,
         listing_mileage=55000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -134,7 +132,6 @@ CASE_3 = {
         days_on_market=3,
         listing_mileage=72000,
         ymm_avg_mileage=50000,
-        ymm_avg_price=28000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -173,7 +170,6 @@ CASE_4 = {
         days_on_market=20,
         listing_mileage=68000,
         ymm_avg_mileage=65000,
-        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
         open_recall_count=1,
@@ -212,7 +208,6 @@ CASE_5 = {
         days_on_market=5,
         listing_mileage=118000,
         ymm_avg_mileage=70000,
-        ymm_avg_price=22000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -251,7 +246,6 @@ CASE_6 = {
         days_on_market=7,
         listing_mileage=18000,
         ymm_avg_mileage=65000,
-        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -290,7 +284,6 @@ CASE_7 = {
         days_on_market=25,
         listing_mileage=130000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -329,7 +322,6 @@ CASE_8 = {
         days_on_market=10,
         listing_mileage=50000,
         ymm_avg_mileage=55000,
-        ymm_avg_price=22000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -368,7 +360,6 @@ CASE_9 = {
         days_on_market=14,
         listing_mileage=60000,
         ymm_avg_mileage=65000,
-        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -407,7 +398,6 @@ CASE_10 = {
         days_on_market=30,
         listing_mileage=55000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
         open_recall_count=3,
@@ -446,7 +436,6 @@ CASE_11 = {
         days_on_market=40,
         listing_mileage=95000,
         ymm_avg_mileage=70000,
-        ymm_avg_price=15000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -486,7 +475,6 @@ CASE_12 = {
         days_on_market=14,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -525,7 +513,6 @@ CASE_13 = {
         days_on_market=1,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -564,7 +551,6 @@ CASE_14 = {
         days_on_market=2,
         listing_mileage=50000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=18000,
     ),
     "risk_inputs": dict(
         open_recall_count=0,
@@ -604,7 +590,6 @@ CASE_15 = {
         days_on_market=2,
         listing_mileage=150000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=28000,
     ),
     "risk_inputs": dict(
         open_recall_count=3,
@@ -644,7 +629,6 @@ _BASE_DEAL = dict(
     days_on_market=15,
     listing_mileage=60000,
     ymm_avg_mileage=65000,
-    ymm_avg_price=15000,
 )
 _BASE_RISK = dict(
     open_recall_count=0,
@@ -721,7 +705,6 @@ CASE_19 = {
         "local_comps": [],
         "national_comps": [],
         "ymm_avg_mileage": 0.0,
-        "ymm_avg_price": 0.0,
     },
     "risk_inputs": _BASE_RISK,
     "cost_inputs": _BASE_COST,

@@ -19,7 +19,6 @@ def test_cheap_listing_scores_high():
         days_on_market=30,
         listing_mileage=40000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score is not None
     assert result.score >= 80, f"expected high score for cheap listing, got {result.score}"
@@ -34,7 +33,6 @@ def test_overpriced_listing_scores_low():
         days_on_market=3,
         listing_mileage=90000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score is not None
     assert result.score <= 20, f"expected low score for overpriced listing, got {result.score}"
@@ -49,7 +47,6 @@ def test_at_market_price_scores_midrange():
         days_on_market=14,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score is not None
     assert 35 <= result.score <= 65, f"expected midrange score at market price, got {result.score}"
@@ -70,7 +67,6 @@ def test_returns_none_when_national_comps_below_5():
         days_on_market=10,
         listing_mileage=50000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score is None, "score should be None when national_comps < 5"
 
@@ -84,7 +80,6 @@ def test_returns_none_when_national_comps_empty():
         days_on_market=10,
         listing_mileage=50000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score is None
 
@@ -104,7 +99,6 @@ def test_low_confidence_flag_when_local_comps_below_5():
         days_on_market=14,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score is not None
     assert result.low_confidence is True
@@ -120,7 +114,6 @@ def test_local_sub_is_zero_when_low_confidence():
         days_on_market=14,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.local_sub == 0.0
 
@@ -133,7 +126,6 @@ def test_normal_case_not_flagged_low_confidence():
         days_on_market=14,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.low_confidence is False
 
@@ -154,7 +146,6 @@ def test_zero_mileage_does_not_crash():
         days_on_market=1,
         listing_mileage=0,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score is not None
     assert 0 <= result.score <= 100
@@ -170,7 +161,6 @@ def test_zero_ymm_avg_mileage_uses_neutral_mileage_sub():
         days_on_market=14,
         listing_mileage=50000,
         ymm_avg_mileage=0,
-        ymm_avg_price=0,
     )
     assert result.mileage_sub == 50.0
 
@@ -189,7 +179,6 @@ def test_score_clamped_to_100_max():
         days_on_market=999,  # listed forever
         listing_mileage=1,  # basically new
         ymm_avg_mileage=100000,
-        ymm_avg_price=20000,
     )
     assert result.score <= 100
 
@@ -203,7 +192,6 @@ def test_score_clamped_to_0_min():
         days_on_market=0,
         listing_mileage=500000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.score >= 0
 
@@ -223,7 +211,6 @@ def test_zero_days_on_market_dom_sub_near_20():
         days_on_market=0,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.dom_sub < 30
 
@@ -237,6 +224,5 @@ def test_long_time_on_market_dom_sub_near_100():
         days_on_market=90,
         listing_mileage=60000,
         ymm_avg_mileage=60000,
-        ymm_avg_price=15000,
     )
     assert result.dom_sub > 90
