@@ -12,17 +12,15 @@ limits==5.8.0
 python-jose==3.5.0
 cryptography==48.0.0
 slowapi==0.1.9
-scipy==1.17.1
 tiktoken==0.13.0
-python-dotenv==1.2.2
 # Alembic migrations (sync driver via DATABASE_URL)
 alembic==1.18.4
 SQLAlchemy==2.0.50
 psycopg2-binary==2.9.12
-# LangChain retriever wrapper (Phase 2); agent tooling in Phase 3
+# RAG retriever wrapper and the copilot agent
 langchain-core==1.4.1
 langgraph==1.2.4
-# Phase 6: quotas, spend counter and background jobs
+# Quotas, spend counter and background jobs
 redis==8.2.1
 celery==5.7.0
 flower==2.2.0

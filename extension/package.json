@@ -10,8 +10,7 @@
     "lint": "eslint src test e2e",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:live": "playwright test -c playwright.live.config.ts",
-    "collect-comps": "vite-node scripts/collect-comps.ts"
+    "e2e:live": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {
     "react": "18.3.1",

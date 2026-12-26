@@ -13,5 +13,5 @@
     "types": ["node", "chrome", "vite/client", "vitest/globals", "@testing-library/jest-dom"],
     "paths": { "@api-types": ["../packages/api-types/api.ts"] }
   },
-  "include": ["src", "test", "e2e", "scripts", "*.ts"]
+  "include": ["src", "test", "e2e", "*.ts"]
 }

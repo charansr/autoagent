@@ -31,7 +31,7 @@ local-api:
 migrate:
 	$(PY)/alembic upgrade head
 
-# Pydantic -> OpenAPI -> TS types (CLAUDE.md rule 3). No running server needed.
+# Pydantic -> OpenAPI -> TS types. No running server needed.
 gen-types:
 	PYTHONPATH=. $(PY)/python scripts/dump_openapi.py
 	npx --yes $(OPENAPI_TS) openapi.json -o packages/api-types/api.ts
