@@ -26,8 +26,8 @@ async def test_listing_becomes_a_comp_once():
         comps = MarketCompsRepository(pool)
         for _ in range(2):  # second call must be a no-op
             await comps.add_from_listing(rec.id, make, model, 2005, 8000, 123_456)
-        rows = await comps.get_comps(make, model, 2005)
-        assert [(float(r.price), r.mileage_bucket) for r in rows] == [(8000.0, 120_000)]
+        comp_set = await comps.get_comp_set(make, model, 2005)
+        assert (comp_set.prices, comp_set.mileages) == ([8000.0], [120_000])
     finally:
         await pool.execute("DELETE FROM market_comps WHERE make = $1", make)
         await pool.execute("DELETE FROM listings WHERE make = $1", make)

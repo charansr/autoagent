@@ -38,10 +38,14 @@ async def test_listing_comps_and_scores_queries(pool):
         mileage=90_000, description="d",
     )  # fmt: skip
     try:
-        assert (await listings.get_by_id(rec.id)).url == url
+        stored = await listings.get_by_id(rec.id)
+        assert stored.url == url and type(stored.price) is float
         assert (await listings.get_by_url_hash(rec.url_hash)).id == rec.id
         await comps.add_from_listing(rec.id, make, "M", 2010, 8000, 90_000)
-        assert (await comps.get_comps(make, "M", 2010))[0].price == 8000
+        await comps.add_from_listing(rec.id, make, "M", 2010, 7500, 91_000)  # price drop
+        assert (await comps.get_comp_set(make, "M", 2010)).prices == [7500.0]
+        # Re-scoring a listing must not compare it with its own earlier entry.
+        assert (await comps.get_comp_set(make, "M", 2010, exclude_listing_id=rec.id)).prices == []
         near = await comps.get_comp_set("zzrepo", "m", 2011)  # +-2 years, case-insensitive
         assert near.nearby and len(near.prices) == 1
 

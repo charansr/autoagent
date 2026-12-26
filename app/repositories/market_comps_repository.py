@@ -2,18 +2,6 @@ from dataclasses import dataclass, field
 
 import asyncpg
 
-
-@dataclass
-class MarketComp:
-    id: str
-    make: str
-    model: str
-    year: int
-    price: float
-    mileage_bucket: int | None
-    geo_hash: str | None
-
-
 # Price is brought to the listing's model year at ~7% value per year (a typical used-car
 # depreciation rate; a documented approximation, not a fitted curve).
 YEAR_ADJUST = 1.07
@@ -56,59 +44,39 @@ class MarketCompsRepository:
     def __init__(self, pool: asyncpg.Pool):
         self._pool = pool
 
-    async def get_comps(
-        self,
-        make: str,
-        model: str,
-        year: int,
-        limit: int = 50,
-    ) -> list[MarketComp]:
-        # Queries the self-populating market_comps table for comparable
-        # listings. In Phase 2 this gains geo_hash and mileage_bucket
-        # filters for the Deal Score percentile calculation. For now we
-        # return all comps for the YMM so /analyze has real data to show.
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT id, make, model, year, price, mileage_bucket, geo_hash
-                FROM market_comps
-                WHERE lower(make) = lower($1) AND lower(model) = lower($2) AND year = $3
-                LIMIT $4
-                """,
-                make,
-                model,
-                year,
-                limit,
-            )
-        return [MarketComp(**dict(row)) for row in rows]
-
-    async def get_comp_set(self, make: str, model: str, year: int) -> CompSet:
+    async def get_comp_set(
+        self, make: str, model: str, year: int, *, exclude_listing_id: str | None = None
+    ) -> CompSet:
+        """Comparable asking prices. Pass exclude_listing_id when re-scoring a stored listing, so
+        it is not compared with its own earlier entry."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 """
                 SELECT year, price, mileage_bucket FROM market_comps
                 WHERE lower(make) = lower($1) AND lower(model) = lower($2)
                   AND year BETWEEN $3::int - $4::int AND $3::int + $4::int
+                  AND ($5::uuid IS NULL OR source_listing_id IS DISTINCT FROM $5::uuid)
                 LIMIT 300
                 """,
                 make,
                 model,
                 year,
                 WINDOW,
+                exclude_listing_id,
             )
         return build_comp_set([dict(r) for r in rows], year)
 
     async def add_from_listing(
         self, listing_id: str, make: str, model: str, year: int, price: float, mileage: int
     ) -> None:
-        """A scored listing becomes a comp for future listings (PRD 7.1). Call AFTER scoring so a
-        listing is never compared with itself; the unique index makes repeats a no-op."""
+        """A scored listing becomes a comp for future listings. Repeats update its price."""
         async with self._pool.acquire() as conn:
             await conn.execute(
                 """
                 INSERT INTO market_comps (make, model, year, mileage_bucket, price, source_listing_id)
                 VALUES ($1, $2, $3, $4, $5, $6::uuid)
-                ON CONFLICT DO NOTHING
+                ON CONFLICT (source_listing_id) WHERE source_listing_id IS NOT NULL
+                DO UPDATE SET price = EXCLUDED.price, mileage_bucket = EXCLUDED.mileage_bucket
                 """,
                 make,
                 model,
