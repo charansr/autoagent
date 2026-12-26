@@ -1,4 +1,4 @@
-"""Phase 3: agent loop, tools, SSE chat, and the action endpoints. No DB, no live LLM:
+"""Agent loop, tools, SSE chat, and the action endpoints. No DB, no live LLM:
 the chat model is a scripted fake that returns tool calls / text in a fixed order."""
 
 import asyncio

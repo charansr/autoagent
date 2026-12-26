@@ -1,4 +1,4 @@
-"""Real-SQL check of the Phase 3 repositories against the live DB (no OpenAI, free).
+"""Copilot, feedback and saved-listing repositories against a real Postgres (no OpenAI, free).
 Seeds 3 listings for an existing user, exercises each repo, then deletes everything."""
 
 import uuid
@@ -64,6 +64,8 @@ async def test_copilot_feedback_saved_sql():
         for lid in ids:
             await saved.save(user_id, lid)
         await saved.save(user_id, ids[0])  # duplicate is a no-op
+        assert await saved.exists(user_id, ids[0])
+        assert not await saved.exists(other_user, ids[0])
         page1 = await saved.page(user_id, 2, None)
         assert len(page1) == 2
         last = page1[-1]

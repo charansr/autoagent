@@ -58,7 +58,7 @@ def test_at_market_price_scores_midrange():
 
 
 def test_returns_none_when_national_comps_below_5():
-    # PRD: if national_comps < 5, do not compute a score at all.
+    # If national_comps < 5, do not compute a score at all.
     # A score from 3 data points is worse than no score — false precision.
     result = deal_score(
         listing_price=15000,

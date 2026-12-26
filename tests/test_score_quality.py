@@ -1,10 +1,8 @@
-"""Quality bar for well-known cars, written from Charan's repeated manual findings (2026-10-21):
-every common car showed "insufficient data" for Deal Score, and a clean Toyota 4Runner/Camry got a
-mediocre Risk Score. These tests define "fixed". They are strict xfails until the scoring
-recalibration is approved and built: when one starts passing, pytest reports XPASS(strict) and the
-marker must be removed. They are not weakened, only labelled as known gaps.
+"""Quality bar for well-known cars: a common car must get a Deal Score, and a clean, reliable one a
+good Risk Score. A strict xfail marks a known gap: once it passes, pytest fails on the marker, so
+the marker has to go.
 
-Coverage test needs DATABASE_URL (read-only); the risk test is pure.
+The coverage test needs DATABASE_URL (read-only); the risk test is pure.
 """
 
 import asyncpg
