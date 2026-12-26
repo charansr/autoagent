@@ -1,11 +1,8 @@
 name: Eval
-# Costs money (OpenAI) and needs a database with the embedded corpus, so it runs nightly or by
-# hand only. No pull_request trigger: a same-repo PR would run its own (possibly edited) code with
-# the real DATABASE_URL / OPENAI_API_KEY secrets. A missing secret FAILS the job, on schedule and
-# on manual runs alike, so a disabled 0.70 recall gate is never a silent green skip.
+# Costs money (OpenAI) and needs a database holding the embedded corpus, so it is started by hand.
+# No pull_request trigger: a PR would run its own (possibly edited) code with the real secrets.
+# A missing secret fails the job, so a disabled recall gate is never a silent green skip.
 on:
-  schedule:
-    - cron: "17 7 * * *"
   workflow_dispatch:
 
 permissions:
