@@ -16,6 +16,12 @@ class UserRecord:
     created_at: datetime
 
 
+COLUMNS = (
+    "id, email, zip_code, age_bracket, monthly_mileage_est, "
+    "api_calls_today, api_calls_month, created_at"
+)
+
+
 class EmailTaken(Exception):
     """The email already belongs to a different account."""
 
@@ -35,11 +41,11 @@ class UserRepository:
     ) -> UserRecord | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                """
+                f"""
                 INSERT INTO users (id, email, zip_code, age_bracket, monthly_mileage_est)
                 VALUES ($1, $2, $3, $4, $5)
                 ON CONFLICT DO NOTHING
-                RETURNING *
+                RETURNING {COLUMNS}
                 """,
                 user_id,
                 email,
@@ -53,7 +59,7 @@ class UserRepository:
 
     async def get_by_user_id(self, user_id: str) -> UserRecord | None:
         async with self._pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT * FROM users WHERE id = $1", user_id)
+            row = await conn.fetchrow(f"SELECT {COLUMNS} FROM users WHERE id = $1", user_id)
         if row is None:
             return None
         return UserRecord(**{**dict(row), "id": str(row["id"])})
@@ -70,14 +76,14 @@ class UserRepository:
         async with self._pool.acquire() as conn:
             try:
                 row = await conn.fetchrow(
-                    """
+                    f"""
                     INSERT INTO users (id, email, zip_code, age_bracket, monthly_mileage_est)
                     VALUES ($1::uuid, $2, $3, $4, $5)
                     ON CONFLICT (id) DO UPDATE SET
                         zip_code = EXCLUDED.zip_code,
                         age_bracket = EXCLUDED.age_bracket,
                         monthly_mileage_est = EXCLUDED.monthly_mileage_est
-                    RETURNING *
+                    RETURNING {COLUMNS}
                     """,
                     user_id,
                     email,

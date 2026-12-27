@@ -6,7 +6,7 @@ import statistics
 from urllib.parse import quote
 
 VIN_RE = re.compile(r"\b[A-HJ-NPR-Z0-9]{17}\b")
-COUNTER_OFFER_BELOW_DEAL_SCORE = 60  # PRD §7.5
+COUNTER_OFFER_BELOW_DEAL_SCORE = 60
 
 
 def plan_draft(listing, scores, comp_prices: list[float]) -> dict:

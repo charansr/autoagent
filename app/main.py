@@ -1,5 +1,5 @@
 import time
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import asyncpg
 from fastapi import FastAPI, Request
@@ -32,24 +32,30 @@ from app.services.llm import LLMService
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.settings = settings
-    app.state.pool = await asyncpg.create_pool(dsn=settings.DATABASE_URL, command_timeout=30)
-    app.state.jwks = fetch_jwks(settings.jwks_url)  # raises: no keys means no auth, fail loudly
-    app.state.jwks_fetched_at = time.monotonic()
-    app.state.nhtsa = NHTSAClient()
-    app.state.fuel = FuelClient(settings.EIA_API_KEY)
-    app.state.counters = make_counters(settings.REDIS_URL)
-    app.state.usage = Budget(UsageRepository(app.state.pool), app.state.counters)
-    app.state.llm = LLMService(settings, app.state.usage)
-    yield
-    await app.state.nhtsa.close()
-    await app.state.fuel.close()
-    await app.state.counters.close()
-    await app.state.pool.close()
+    # AsyncExitStack closes whatever was opened, in reverse, even if a later step fails.
+    async with AsyncExitStack() as stack:
+        app.state.pool = await asyncpg.create_pool(
+            dsn=settings.DATABASE_URL,
+            min_size=settings.DB_POOL_MIN,
+            max_size=settings.DB_POOL_MAX,
+            statement_cache_size=settings.DB_STATEMENT_CACHE_SIZE,
+            command_timeout=30,
+        )
+        stack.push_async_callback(app.state.pool.close)
+        app.state.jwks = fetch_jwks(settings.jwks_url)  # raises: without keys nobody can sign in
+        app.state.jwks_fetched_at = time.monotonic()
+        app.state.nhtsa = NHTSAClient()
+        stack.push_async_callback(app.state.nhtsa.close)
+        app.state.fuel = FuelClient(settings.EIA_API_KEY)
+        stack.push_async_callback(app.state.fuel.close)
+        app.state.counters = make_counters(settings.REDIS_URL)
+        stack.push_async_callback(app.state.counters.close)
+        app.state.usage = Budget(UsageRepository(app.state.pool), app.state.counters)
+        app.state.llm = LLMService(settings, app.state.usage)
+        yield
 
 
 app = FastAPI(lifespan=lifespan)
-# Limiter is created at module level so the route decorator in analyze.py
-# can import it. key_func=get_remote_address means the limit is per IP.
 app.state.limiter = limiter
 app.add_middleware(
     CORSMiddleware,

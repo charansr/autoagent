@@ -1,7 +1,6 @@
 """
-RAGAS evaluation: context_recall as the CI gate against 20 golden questions.
+RAGAS evaluation: context_recall gate over the golden questions in eval/.
 
-System design concept — RAG as a system:
   context_recall:    does the retrieved set cover enough information to answer
                      the question? Fails when the corpus is thin, the similarity
                      threshold is too strict, or a YMM has no coverage.
@@ -9,7 +8,7 @@ System design concept — RAG as a system:
                      as a gate here because cosine similarity already orders
                      results best-first — precision is high by construction.
 
-The CI gate is recall, not precision. Precision would pass even if the corpus
+The gate is recall, not precision. Precision would pass even if the corpus
 were nearly empty; recall catches the cases that actually matter.
 
 Run: pytest -m integration tests/test_rag_eval.py -v -s
@@ -185,8 +184,8 @@ async def _run_rag_eval() -> dict:
 
     # max_workers=16: RAGAS fires up to 16 LLM scoring calls concurrently.
     # The test still takes 2-5 minutes — that's the floor for LLM-as-judge on
-    # 20 questions. Each metric decomposes references into statements and calls
-    # the LLM once per statement; ~160 LLM calls is unavoidable.
+    # 50 questions. Each metric decomposes references into statements and calls
+    # the LLM once per statement.
     eval_result = evaluate(
         dataset=dataset,
         metrics=[

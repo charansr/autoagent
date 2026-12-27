@@ -6,17 +6,9 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-# Base URLs for the two separate NHTSA APIs.
-# vPIC (Vehicle Product Information Catalog) handles VIN decoding.
-# The complaints and recalls endpoints are on a different subdomain.
+# VIN decoding and the complaint/recall data live on two separate NHTSA services.
 VPIC_BASE = "https://vpic.nhtsa.dot.gov/api/vehicles"
 NHTSA_BASE = "https://api.nhtsa.gov"
-
-# 5-second timeout applied to every request.
-# httpx.Timeout lets you set separate limits for connection vs. read.
-# Using a single float sets both to the same value.
-# If NHTSA doesn't respond within 5 seconds, httpx raises
-# httpx.TimeoutException — we catch that and return degraded data.
 TIMEOUT = httpx.Timeout(5.0)
 
 
@@ -34,33 +26,18 @@ class VehicleSpecs:
 
 
 @dataclass
-class Complaint:
-    component: str | None
-    summary: str  # free-text narrative — fed into RAG corpus
-    mileage: int | None
-
-
-@dataclass
 class VinReport:
     vin_or_ymm: str  # VIN if available, else "make/model/year"
     recalls: list[dict] = field(default_factory=list)
-    complaints: list[Complaint] = field(default_factory=list)
     open_recall_count: int = 0
     closed_recall_count: int = 0
-    complaint_count: int = 0
     data_available: bool = True  # False when NHTSA timed out or returned nothing
 
 
 class NHTSAClient:
-    # The client is instantiated once and reused across requests.
-    # httpx.AsyncClient maintains a connection pool internally —
-    # reusing it avoids the overhead of a new TCP handshake per call.
-    # It's stored on app.state (wired up in main.py lifespan) so the
-    # same instance is shared across all requests in a worker.
+    """One instance per process, so requests share httpx's connection pool."""
 
     def __init__(self):
-        # The client is created without entering async context here.
-        # It gets properly opened/closed in the lifespan event in main.py.
         self._client = httpx.AsyncClient(timeout=TIMEOUT)
         self._count_cache: dict[tuple, tuple[float, int]] = {}
 
@@ -89,16 +66,13 @@ class NHTSAClient:
         await self._client.aclose()
 
     async def decode_vin(self, vin: str) -> VehicleSpecs:
-        # vPIC returns a flat list of {"Variable": "...", "Value": "..."}
-        # dicts. We pull out only the fields AutoAgent needs.
         url = f"{VPIC_BASE}/DecodeVin/{vin}?format=json"
         try:
             response = await self._client.get(url)
             response.raise_for_status()
             results = response.json().get("Results", [])
 
-            # Build a lookup dict from the flat list so we can access
-            # fields by name instead of iterating every time.
+            # vPIC returns a flat list of {"Variable": ..., "Value": ...} pairs.
             decoded = {r["Variable"]: r["Value"] for r in results}
 
             def _int(val):
@@ -113,18 +87,14 @@ class NHTSAClient:
                 make=decoded.get("Make") or None,
                 model=decoded.get("Model") or None,
                 trim=decoded.get("Trim") or None,
-                # Engine Displacement (L) gives a human-readable engine string
                 engine=decoded.get("Displacement (L)") or None,
                 transmission=decoded.get("Transmission Style") or None,
-                # Body Class maps to vehicle_class used in insurance lookup table
                 vehicle_class=decoded.get("Body Class") or None,
             )
 
         except Exception as e:  # graceful by design; log the type only
             logger.warning("NHTSA VIN decode failed (%s)", type(e).__name__)
-            # Return a degraded object rather than crashing.
-            # The scoring engine checks decoded=False and marks
-            # the score "estimated (no VIN data)".
+            # decoded=False makes the UI label the scorecard "estimated (no VIN)".
             return VehicleSpecs(
                 vin=vin,
                 year=None,
@@ -136,36 +106,6 @@ class NHTSAClient:
                 vehicle_class=None,
                 decoded=False,
             )
-
-    async def get_complaints(self, make: str, model: str, year: int) -> list[Complaint]:
-        # NHTSA complaints API returns all owner-filed complaints for a YMM.
-        # Each complaint has a component category (e.g. "ENGINE") and a
-        # free-text summary written by the owner — that summary is what
-        # gets chunked and embedded into the RAG corpus in Phase 3.
-        url = f"{NHTSA_BASE}/complaints/complaintsByVehicle"
-        try:
-            response = await self._client.get(
-                url,
-                params={"make": make, "model": model, "modelYear": year},
-            )
-            response.raise_for_status()
-            results = response.json().get("results", [])
-
-            return [
-                Complaint(
-                    component=r.get("components"),
-                    summary=r.get("summary", ""),
-                    mileage=r.get("mileage"),
-                )
-                for r in results
-            ]
-
-        except Exception as e:  # graceful by design; log the type only
-            logger.warning("NHTSA complaints failed (%s)", type(e).__name__)
-            # Empty list = no complaint data available.
-            # The Risk Score complaint sub-score will be excluded and
-            # its weight redistributed to the remaining sub-scores.
-            return []
 
     async def get_recalls(self, make: str, model: str, year: int) -> VinReport:
         # NHTSA recalls API returns all recall notices for a YMM.

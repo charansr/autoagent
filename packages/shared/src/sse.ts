@@ -1,4 +1,4 @@
-// Minimal SSE reader for fetch() bodies. EventSource only supports GET, our chat is POST (CLAUDE.md rule 10).
+// Minimal SSE reader for fetch() bodies. EventSource only supports GET, our chat is POST.
 
 export interface SseMessage {
   event: string;

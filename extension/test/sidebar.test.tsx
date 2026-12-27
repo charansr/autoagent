@@ -4,13 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatEvent, WorkerRequest } from "../src/messaging";
 import type { ScrapeResult } from "../src/scrapers";
 import { App } from "../src/sidebar/App";
+import { TransportProvider, type Transport } from "@autoagent/shared/client";
 import { band } from "@autoagent/shared/scoreBand";
+import { ActionBar } from "@autoagent/shared/ui/ActionBar";
 import { reduce, type CopilotState } from "@autoagent/shared/useCopilot";
 
 const listing = {
   url: "https://www.craigslist.org/view/d/x/1", platform: "craigslist" as const, title: "2013 Toyota Camry LE",
   price: 9500, year: 2013, make: "Toyota", model: "Camry", mileage: 122000, description: "d", days_on_market: 1,
-}; // fmt: skip
+};
 const scrape: ScrapeResult = { ok: true, listing };
 
 const fullListing = (over = {}) => ({
@@ -19,7 +21,7 @@ const fullListing = (over = {}) => ({
   scores: { deal_score: 82, risk_score: 41, monthly_cost: 612.4 },
   score_components: { deal: { low_confidence: false }, risk: { excluded: [] }, inputs: { vin_decoded: true } },
   explanation: null, ...over,
-}); // fmt: skip
+});
 
 type Handler = (m: WorkerRequest) => unknown;
 function mockWorker(routes: Record<string, Handler>) {
@@ -136,7 +138,7 @@ describe("sidebar", () => {
     mockWorker({
       ...happy(), "PUT /api/v1/listings/L1/save": save,
       "POST /api/v1/seller-draft/L1": () => ok({ channel: "craigslist", subject: "Re: Camry", body: "Would you take $8,900?", mailto_url: "mailto:?subject=x", counter_offer: 8900, market_avg: 9200, asks_for_vin: false }),
-    }); // fmt: skip
+    });
     render(<App scrape={scrape} />);
     await userEvent.click(await screen.findByRole("button", { name: "Save listing" }));
     expect(await screen.findByRole("button", { name: "Saved ✓" })).toBeDisabled();
@@ -147,11 +149,25 @@ describe("sidebar", () => {
   });
 });
 
+describe("action bar", () => {
+  it("re-enables the buttons when the extension channel rejects", async () => {
+    const transport: Transport = { call: () => Promise.reject(new Error("port closed")), chat: () => () => {} };
+    render(
+      <TransportProvider value={transport}>
+        <ActionBar listingId="L1" />
+      </TransportProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save listing" }));
+    expect(await screen.findByText(/Something went wrong/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save listing" })).toBeEnabled();
+  });
+});
+
 describe("copilot reducer", () => {
   const start: CopilotState = {
     messages: [{ role: "user", text: "q" }, { role: "assistant", text: "" }],
     tool: null, thinking: true, streaming: true, failure: null,
-  }; // fmt: skip
+  };
   const run = (...events: ChatEvent[]) => events.reduce(reduce, start);
 
   it("streams tokens, drops pre-tool preamble, and records the turn id", () => {

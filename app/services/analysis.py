@@ -9,15 +9,20 @@ import statistics
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Literal
 from urllib.parse import urlparse
 
-from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
-from app.repositories.scores_repository import ScoreRecord
+from app.clients.fuel import FuelClient
+from app.clients.nhtsa import NHTSAClient
+from app.repositories.embedding_repository import EmbeddingRepository
+from app.repositories.listing_repository import ListingRepository
+from app.repositories.market_comps_repository import MarketCompsRepository
+from app.repositories.reliability_repository import ReliabilityRepository
+from app.repositories.scores_repository import ScoreRecord, ScoresRepository
 from app.services.complaints import complaint_baseline
-from app.services.llm import ExtractionResult
+from app.services.llm import ExtractionResult, LLMService
 from scoring.cost import monthly_cost
 from scoring.deal_score import deal_score
 from scoring.reliability import reliability_subscore
@@ -28,7 +33,7 @@ from scoring.risk_score import risk_score
 RELIABILITY_SOURCES = ("reddit",)
 EP = "/api/v1/analyze"  # llm_usage.endpoint label
 LISTING_HOSTS = ("craigslist.org", "cars.com")
-CACHE_TTL = timedelta(hours=24)  # PRD §12.4
+CACHE_TTL = timedelta(hours=24)
 DEGRADED_TTL = timedelta(hours=6)  # scored without NHTSA data: retry later, not on every call
 logger = logging.getLogger(__name__)
 
@@ -38,8 +43,6 @@ async def _degrade(coro, fallback, what: str):
     carry keys) and fall back so the affected sub-score is excluded."""
     try:
         return await coro
-    except HTTPException:
-        raise  # budget / quota gates are the caller's decision, not a degradation
     except Exception as e:
         logger.warning("%s failed (%s); continuing without it", what, type(e).__name__)
         return fallback
@@ -51,15 +54,15 @@ class ListingPayload(BaseModel):
     title: str = Field(
         ..., max_length=300, description="Full listing title, e.g. '2018 Honda Civic LX'"
     )
-    price: float = Field(..., gt=0, description="Asking price in USD")
+    price: float = Field(..., gt=0, le=10_000_000, description="Asking price in USD")
     year: int = Field(..., ge=1900, le=2100, description="Model year")
     make: str = Field(..., max_length=60, description="Manufacturer, e.g. 'Honda'")
     model: str = Field(..., max_length=60, description="Model name, e.g. 'Civic'")
-    mileage: int = Field(..., ge=0, description="Odometer reading in miles")
+    mileage: int = Field(..., ge=0, le=2_000_000, description="Odometer reading in miles")
     description: str = Field(..., max_length=10_000, description="Full listing description text")
     days_on_market: int = Field(default=0, ge=0, description="Days since listing was posted")
     user_monthly_miles: float = Field(
-        default=1200.0, description="User's estimated monthly mileage"
+        default=1200.0, ge=0, le=20_000, description="User's estimated monthly mileage"
     )
     user_age_bracket: str | None = Field(default=None, description="User age bracket, e.g. '25-34'")
 
@@ -93,14 +96,14 @@ def _fresh(scores: ScoreRecord | None) -> bool:
 
 @dataclass
 class Analyzer:
-    listings: Any
-    comps: Any
-    scores: Any
-    nhtsa: Any
-    llm: Any
-    embeddings: Any
-    reliability: Any
-    fuel: Any
+    listings: ListingRepository
+    comps: MarketCompsRepository
+    scores: ScoresRepository
+    nhtsa: NHTSAClient
+    llm: LLMService
+    embeddings: EmbeddingRepository
+    reliability: ReliabilityRepository
+    fuel: FuelClient
 
     async def analyze(
         self,
@@ -140,7 +143,12 @@ class Analyzer:
             ),
             self.nhtsa.get_complaint_count(listing.make, listing.model, listing.year),
             self.nhtsa.get_recalls(listing.make, listing.model, listing.year),
-            self.comps.get_comp_set(listing.make, listing.model, listing.year),
+            self.comps.get_comp_set(
+                listing.make,
+                listing.model,
+                listing.year,
+                exclude_listing_id=existing.id if existing else None,
+            ),
             complaint_baseline(self.nhtsa, listing.make, listing.model, listing.year),
             self.fuel.mpg(listing.make, listing.model, listing.year),
             self.fuel.gas_price(zip_code),
@@ -170,11 +178,10 @@ class Analyzer:
         deal = deal_score(
             listing_price=listing.price,
             local_comps=prices,
-            national_comps=prices,  # v1: no geo separation yet; same list for both
+            national_comps=prices,  # comps carry no location, so both terms use one list
             days_on_market=listing.days_on_market,
             listing_mileage=listing.mileage,
             ymm_avg_mileage=statistics.mean(comp_set.mileages) if comp_set.mileages else 0.0,
-            ymm_avg_price=statistics.mean(prices) if prices else 0.0,
         )
         risk = risk_score(
             open_recall_count=recalls.open_recall_count,
@@ -239,6 +246,7 @@ class Analyzer:
                 "vin_decoded": specs is not None and specs.decoded,
                 "mpg": mpg,
                 "gas_price": gas,
+                "vehicle_class": specs.vehicle_class if specs else None,
             },
         }
         stored = await self.scores.create(

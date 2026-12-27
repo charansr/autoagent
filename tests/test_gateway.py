@@ -1,4 +1,4 @@
-"""Phase 1: usage logging, the $5/day breaker, and the /listings + /quota endpoints.
+"""Usage logging, the $5/day breaker, and the /listings + /quota endpoints.
 Everything is faked: no DB, no OpenAI."""
 
 import logging

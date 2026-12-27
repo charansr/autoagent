@@ -28,7 +28,7 @@ export function Popup() {
     const f = new FormData(e.currentTarget);
     const r = await send<{ ok: true } | { ok: false; error: string }>({
       type: "login", email: String(f.get("email")), password: String(f.get("password")),
-    }); // fmt: skip
+    });
     setError(r.ok ? null : r.error);
     if (r.ok) await refresh();
   }

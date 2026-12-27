@@ -31,7 +31,7 @@ export function reduce(s: CopilotState, e: ChatEvent): CopilotState {
       return { ...s, thinking: false, tool: null, messages: patchLast({ text: last!.text + e.data.text }) };
     case "tool_start":
       // Text written before a tool call is a preamble, not the answer: drop it so the final
-      // answer isn't glued onto it (known Phase 3 behaviour).
+      // answer isn't glued onto it.
       return { ...s, tool: e.data.name, thinking: false, messages: patchLast({ text: "" }) };
     case "tool_end":
       return { ...s, tool: null, thinking: true };
@@ -43,13 +43,13 @@ export function reduce(s: CopilotState, e: ChatEvent): CopilotState {
         // keep any partial answer, but don't leave an empty assistant bubble spinning on "…"
         messages: last?.role === "assistant" && !last.text ? msgs.slice(0, -1) : msgs,
         failure: { kind: "other", message: e.data.message },
-      }; // fmt: skip
+      };
     case "http_error":
       return {
         ...s, thinking: false, tool: null, streaming: false,
         messages: msgs.slice(0, -2), // remove the unanswered user + empty assistant bubbles
         failure: toFailure(e.data),
-      }; // fmt: skip
+      };
   }
 }
 
@@ -68,7 +68,7 @@ export function useCopilot(listingId: string) {
       setState((s) => ({
         ...s, failure: null, thinking: true, streaming: true,
         messages: [...s.messages, { role: "user", text: message }, { role: "assistant", text: "" }],
-      })); // fmt: skip
+      }));
       cancel.current = transport.chat({ listingId, message, sessionId: sessionId.current }, (e) => {
         if (e.event === "done") sessionId.current = e.data.session_id;
         setState((s) => reduce(s, e));

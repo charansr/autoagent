@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str
     SUPABASE_URL: str
 
-    # Model per tier, so the provider/model is swappable via env (CLAUDE.md rule 6).
+    # Model per tier, so the provider/model is swappable via env.
     LLM_MODEL_MINI: str = "gpt-4.1-mini"  # extraction, explain, drafts
     LLM_MODEL_FULL: str = "gpt-5.4-nano"  # copilot, comparisons
     EMBEDDING_MODEL: str = "text-embedding-3-small"  # 1536 dims; must match the corpus
@@ -24,10 +24,16 @@ class Settings(BaseSettings):
     DAILY_LLM_BUDGET_USD: float = 5.0
     # Free key from eia.gov/opendata; without it fuel cost uses a national estimate.
     EIA_API_KEY: str | None = None
+    # Connection pool. Defaults are asyncpg's. Behind Supabase's transaction pooler (port 6543, what
+    # serverless needs: each instance would otherwise hold 10 of the session pooler's 15 slots) use
+    # DB_POOL_MIN=1, DB_POOL_MAX=3, DB_STATEMENT_CACHE_SIZE=0 (it cannot keep prepared statements).
+    DB_POOL_MIN: int = 10
+    DB_POOL_MAX: int = 10
+    DB_STATEMENT_CACHE_SIZE: int = 100
     # Redis holds quotas, the spend counter and the Celery queues. Without it (local dev) the
     # API keeps counters in memory and there is no background worker.
     REDIS_URL: str | None = None
-    # Per-user daily quotas (PRD §12.2). Chat has its own hourly and daily caps below.
+    # Per-user daily quotas. Chat has its own hourly and daily caps below.
     QUOTA_ANALYSES_PER_DAY: int = 20
     QUOTA_COMPARISONS_PER_DAY: int = 10
     QUOTA_DRAFTS_PER_DAY: int = 20
@@ -58,7 +64,7 @@ class Settings(BaseSettings):
         "gpt-5-nano": (0.05, 0.40),
         "gpt-5.4-nano": (0.20, 1.25),  # copilot tier (third-party-reported price; verify)
         "gpt-4.1-mini": (0.40, 1.60),  # mini tier (third-party-reported price; verify)
-        "gpt-4.1-nano": (0.10, 0.40),  # RAGAS judge
+        "gpt-4.1-nano": (0.10, 0.40),
         "text-embedding-3-small": (0.02, 0.0),
     }
     # Unknown model => assume expensive, so a typo'd model name can't make spend look free.

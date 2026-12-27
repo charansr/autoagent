@@ -1,9 +1,11 @@
-"""Phase 3: agent loop, tools, SSE chat, and the action endpoints. No DB, no live LLM:
+"""Agent loop, tools, SSE chat, and the action endpoints. No DB, no live LLM:
 the chat model is a scripted fake that returns tool calls / text in a fixed order."""
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -17,7 +19,7 @@ from app.routes.actions import router as actions_router
 from app.routes.chat import router as chat_router
 from app.routes.chat import with_heartbeat
 from app.services.copilot_agent import MAX_TOOL_ROUNDS, run_copilot, wants_draft
-from app.services.copilot_tools import ToolContext
+from app.services.copilot_tools import TOOLS_BY_NAME, ToolContext
 from app.services.counters import MemoryCounters
 from app.services.listing_actions import plan_draft
 from app.services.llm import LLMService
@@ -64,7 +66,7 @@ class FakeComps:
     def __init__(self, prices=(12000, 14000)):
         self.prices = prices
 
-    async def get_comp_set(self, make, model, year):
+    async def get_comp_set(self, make, model, year, **kw):
         from app.repositories.market_comps_repository import CompSet
 
         return CompSet(prices=[float(p) for p in self.prices], exact_count=len(self.prices))
@@ -221,6 +223,58 @@ async def test_chat_stream_assembles_tool_call_deltas_and_logs_usage_once():
         {"id": "c1", "name": "vin_lookup", "arguments": '{"vin":"X"}'}
     ]
     assert len(usage.logged) == 1 and usage.logged[0]["prompt_tokens"] == 10
+
+
+async def test_usage_is_estimated_when_the_client_disconnects_mid_stream():
+    # The usage chunk is the last one, so an abandoned stream never delivers it. The tokens were
+    # still paid for and must count towards the daily budget.
+    async def stream():
+        yield _chunk("Hello ")
+        yield _chunk("world")
+
+    class Completions:
+        async def create(self, **kw):
+            return stream()
+
+    usage = FakeUsage()
+    svc = LLMService(make_settings(), usage)
+    svc._client = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
+    events = svc.chat_stream([{"role": "user", "content": "x" * 400}], endpoint="/c")
+    assert (await anext(events))["type"] == "token"
+    await events.aclose()
+    assert len(usage.logged) == 1
+    assert usage.logged[0]["prompt_tokens"] >= 100 and usage.logged[0]["completion_tokens"] >= 1
+
+
+# --- tools against the types Postgres really returns ------------------------
+
+
+async def test_price_tools_work_with_the_decimal_that_postgres_returns():
+    listing = replace(LISTING, price=Decimal("15000.00"))
+    ctx = replace(make_ctx(FakeLLM([])), listing=listing)
+    for name in ("market_pricing", "cost_estimator"):
+        result = await TOOLS_BY_NAME[name].run("{}", ctx)
+        assert "error" not in result, result
+
+
+async def test_cost_estimator_reuses_the_scorecard_inputs():
+    inputs = {"mpg": 50.0, "gas_price": 5.0, "vehicle_class": "Pickup"}
+    ctx = replace(
+        make_ctx(FakeLLM([])), scores=replace(SCORES, score_components_json={"inputs": inputs})
+    )
+    result = await TOOLS_BY_NAME["cost_estimator"].run('{"monthly_miles": 1000}', ctx)
+    assert result["fuel_cost"] == 100.0  # 1000 miles / 50 mpg * $5
+    assert result["insurance_monthly"] == 130.0  # the pickup rate
+
+
+async def test_a_failing_tool_is_logged(caplog):
+    class Boom(FakeComps):
+        async def get_comp_set(self, *a, **k):
+            raise RuntimeError("secret")
+
+    result = await TOOLS_BY_NAME["market_pricing"].run("{}", make_ctx(FakeLLM([]), Boom()))
+    assert "error" in result
+    assert "market_pricing" in caplog.text and "secret" not in caplog.text
 
 
 # --- heartbeat --------------------------------------------------------------
@@ -440,7 +494,15 @@ def test_wants_draft_true(q):
     assert wants_draft(q)
 
 
-@pytest.mark.parametrize("q", ["Is this a good price?", "What are the common problems?"])
+@pytest.mark.parametrize(
+    "q",
+    [
+        "Is this a good price?",
+        "What are the common problems?",
+        "Does the listing text mention a previous owner?",
+        "Should I contact the seller about rust?",
+    ],
+)
 def test_wants_draft_false(q):
     assert not wants_draft(q)
 

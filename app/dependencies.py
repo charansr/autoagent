@@ -162,9 +162,8 @@ def _utcnow() -> datetime:
 
 
 async def require_llm_budget(request: Request) -> None:
-    """Circuit breaker (called by routes right before they would spend, not as a blanket
-    dependency, so free cache hits still work): 503 once today's (UTC) LLM spend reaches the daily budget.
-    Postgres SUM over llm_usage, no Redis (rule 11); Phase 6 swaps in a Redis counter."""
+    """Circuit breaker: 503 once today's (UTC) LLM spend reaches the daily budget. Routes with a
+    free cached path call it only when they are about to spend, so cache hits work at the cap."""
     now = _utcnow()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     budget = request.app.state.settings.DAILY_LLM_BUDGET_USD

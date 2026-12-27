@@ -57,6 +57,15 @@ describe("parseSse robustness", () => {
   });
 });
 
+describe("chat stream", () => {
+  it("reports an error when the connection closes before the answer is complete", async () => {
+    const { api } = setup(session(), async () => new Response(streamOf('event: token\ndata: {"text":"Hel"}\n\n')));
+    const events: ChatEvent[] = [];
+    await api.chat({ listingId: "l1", message: "hi" }, (e) => events.push(e), new AbortController().signal);
+    expect(events.map((e) => e.event)).toEqual(["token", "error"]);
+  });
+});
+
 describe("auth", () => {
   it("login stores the session; a bad password returns the server message", async () => {
     const ok = setup(null, vi.fn(async () => tokenResponse("tok")) as never);

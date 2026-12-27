@@ -1,9 +1,10 @@
 """Celery: every two hours, scrape -> score -> match -> alert.
 
-  celery -A app.worker worker -Q scrape,score,notify
-  celery -A app.worker beat          # exactly one
+  celery -A app.worker worker -Q scrape,score
+  celery -A app.worker worker -Q notify    # separate, so a slow scrape can't hold up email
+  celery -A app.worker beat                # exactly one
 
-Each stage has its own queue so a slow scrape can't hold up scoring or email. Tasks are safe to
+Each stage has its own queue. Tasks are safe to
 run twice: scoring is cached by URL and an alert is unique per (user, listing)."""
 
 import asyncio
@@ -56,6 +57,7 @@ celery.conf.update(
     task_ignore_result=True,
     # Acknowledge after the work, so a killed worker's task is redelivered (tasks are idempotent).
     task_acks_late=True,
+    task_reject_on_worker_lost=True,  # late acks alone do not cover a killed pool process
     worker_prefetch_multiplier=1,
     task_time_limit=330,
 )

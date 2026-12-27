@@ -6,8 +6,8 @@ from langchain_core.retrievers import BaseRetriever
 
 
 class ListingRetriever(BaseRetriever):
-    """LangChain face of EmbeddingRepository.search, pinned to one vehicle so the
-    Phase 3 agent can use it as a tool. Embedding goes through the gateway (rule 6)."""
+    """LangChain face of EmbeddingRepository.search, pinned to one vehicle. Embedding goes
+    through LLMService, so retrieval is metered like every other call."""
 
     # Any: pydantic would isinstance-check these, which blocks test fakes.
     repo: Any  # EmbeddingRepository

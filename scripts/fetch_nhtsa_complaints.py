@@ -79,7 +79,7 @@ YMMS: list[tuple[str, str]] = [
     ("BMW", "3 Series"),
 ]
 
-# Phase 2 breadth expansion: popular models the first 28 missed. Run with `--extra`
+# Breadth expansion: popular models the first 28 missed. Run with `--extra`
 # so it writes data/chunks_nhtsa_extra.jsonl and leaves the original file alone.
 EXTRA_YMMS: list[tuple[str, str]] = [
     ("Toyota", "Highlander"),

@@ -1,9 +1,10 @@
 from pydantic import BaseModel, Field
 
 
-# The LLM fills this from the retrieved chunks; it never picks the 0-100 number
-# (CLAUDE.md rule 1). Severity scale: 0 none, 1 minor, 2 moderate, 3 severe.
 class ReliabilitySignals(BaseModel):
+    """What the LLM reads out of the retrieved excerpts. It rates severity (0 none, 1 minor,
+    2 moderate, 3 severe); reliability_subscore turns that into the 0-100 number."""
+
     engine: int = Field(default=0, ge=0, le=3)
     transmission: int = Field(default=0, ge=0, le=3)
     electrical: int = Field(default=0, ge=0, le=3)

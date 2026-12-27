@@ -71,7 +71,13 @@ export function createApi(deps: ApiDeps) {
           const f = await toFailure(res);
           return emit({ event: "http_error", data: { status: f.status, error: f.error, resetAt: f.resetAt } });
         }
-        for await (const m of parseSse(res.body)) emit(m as ChatEvent);
+        let finished = false;
+        for await (const m of parseSse(res.body)) {
+          finished ||= m.event === "done" || m.event === "error";
+          emit(m as ChatEvent);
+        }
+        // A proxy can close the stream cleanly half way; without this the UI would wait forever.
+        if (!finished) emit({ event: "error", data: { message: "Connection lost. Please try again." } });
       } catch {
         if (!signal.aborted) emit({ event: "error", data: { message: "Connection lost. Please try again." } });
       }

@@ -20,9 +20,9 @@ function canonModel(token: string): string {
   return /[\d-]/.test(token) ? token.toUpperCase() : token[0]!.toUpperCase() + token.slice(1);
 }
 
-/** Pull year/make/model out of free text like "Used 2012 Toyota Camry XLE". */
-// ponytail: model = first token after the make (+ a trailing 3-4 digit series like "1500").
-// Multi-word models ("Grand Cherokee") lose their second word; add a model list when that bites.
+/** Pull year/make/model out of free text like "Used 2012 Toyota Camry XLE". The model is the first
+ *  token after the make (+ a trailing 3-4 digit series like "1500"), so multi-word models such as
+ *  "Grand Cherokee" keep only their first word. */
 export function parseYmm(text: string): Ymm | null {
   const year = text.match(/\b(19[89]\d|20[0-4]\d)\b/);
   if (!year) return null;

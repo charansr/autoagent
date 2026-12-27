@@ -1,38 +1,70 @@
-# Deploying AutoAgent
+# Deployment
 
-Nothing here has been run against real hosting yet. Each step names what to check.
+| Component | Host | Built from |
+| --- | --- | --- |
+| Database and auth | Supabase | `alembic/` |
+| API | Vercel (Python runtime), or any container host | `scripts/deploy_api.sh` or `Dockerfile` |
+| Web app | Vercel | `vercel.json` |
+| Workers and beat | Any container host | `Dockerfile` |
+| Redis | Upstash or any Redis | |
 
-## 1. Database (Supabase)
-1. Create a project (or restore the paused one). Enable the `vector` extension.
-2. `DATABASE_URL=<session-pooler-or-direct URL> alembic upgrade head` (migrations 0001-0009).
-3. Existing `listings` rows from before migration 0009 hold the status text with literal quote
-   characters; if you have any, run `UPDATE listings SET status = 'active' WHERE status = '''active''';`
-4. Load the RAG corpus: `PYTHONPATH=. python scripts/embed_chunks.py` (about $0.06 of embeddings).
+`.env.example` documents every variable and where to get it.
 
-## 2. API, worker and beat (Railway)
-One image (`Dockerfile`), three services with different start commands. Redis from Upstash or
-Railway; set `REDIS_URL` on all three.
+## 1. Database
 
-| Service | Start command | Notes |
-|---|---|---|
-| api | image default (uvicorn) | health check path `/health`; set `FORWARDED_ALLOW_IPS` to the proxy range |
-| worker | `celery -A app.worker worker -Q scrape,score,notify --concurrency=2` | |
-| beat | `celery -A app.worker beat --schedule=/tmp/celerybeat-schedule` | exactly one replica |
+1. Create a Supabase project and enable the `vector` extension.
+2. Apply the migrations: `DATABASE_URL=<session pooler URL> alembic upgrade head`
+3. Load the retrieval corpus: `PYTHONPATH=. python scripts/embed_chunks.py --dry-run`, then again without `--dry-run`.
 
-Variables: everything in `.env.example` that is not commented out, plus `SUPABASE_URL`,
-`CORS_ORIGINS` (JSON list including the web app's URL), `WEB_URL`. Optional: `APIFY_TOKEN` (turns
-proactive search on; about $0.60/day per saved search at the 2h default, raise `SCRAPE_INTERVAL_HOURS`
-to spend less), `SMTP_*`, `EIA_API_KEY`.
+## 2. API
 
-## 3. Web app (Vercel)
-Import the repo; `vercel.json` sets the build. Environment: `VITE_API_ORIGIN`, `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_ANON_KEY`.
+### On Vercel
 
-## 4. Extension
-`VITE_API_ORIGIN=https://<api> VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... VITE_WEB_APP_URL=https://<web> make zip-ext`
-builds `extension/autoagent-extension.zip` (the build refuses to run without the origins).
-Load `extension/dist` unpacked to try it, or upload the zip to the Chrome Web Store.
+```bash
+scripts/deploy_api.sh --prod
+```
 
-## 5. GitHub
-Repo secrets `DATABASE_URL`, `OPENAI_API_KEY`, `SUPABASE_URL` enable `.github/workflows/eval.yml`
-(nightly RAGAS gate and copilot sample); without them it fails on purpose.
+The script copies `app/`, `scoring/` and `requirements.txt` to a staging directory and deploys them as their own project. Do not connect that project to the Git repository: the root `vercel.json` belongs to the web app, so a Git build installs Node packages instead of Python ones and the function fails to start.
+
+Set `DATABASE_URL`, `SUPABASE_URL`, `OPENAI_API_KEY`, `CORS_ORIGINS` (a JSON list containing the web app's origin) and `WEB_URL`. Each instance opens its own connection pool, so use Supabase's transaction pooler (port 6543) with:
+
+```text
+DB_POOL_MIN=1
+DB_POOL_MAX=3
+DB_STATEMENT_CACHE_SIZE=0
+```
+
+Without `REDIS_URL`, each instance counts quotas separately.
+
+### As a container
+
+The image's default command starts the API on `$PORT`. Use `/health` for health checks, and set `FORWARDED_ALLOW_IPS` to the proxy's address range so that rate limits see the real client address.
+
+## 3. Workers
+
+Run the same image with different commands. All of them need `REDIS_URL`.
+
+| Service | Command |
+| --- | --- |
+| Scrape and score | `celery -A app.worker worker -Q scrape,score --concurrency=2` |
+| Notify | `celery -A app.worker worker -Q notify --concurrency=1` |
+| Beat (exactly one) | `celery -A app.worker beat --schedule=/tmp/celerybeat-schedule` |
+
+`APIFY_TOKEN` turns scraping on. At the default two-hour interval a saved search costs roughly $0.60 a day; raise `SCRAPE_INTERVAL_HOURS` to spend less. Without `SMTP_HOST`, alert emails are logged instead of sent.
+
+## 4. Web app
+
+Import the repository into Vercel and set `VITE_API_ORIGIN`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+## 5. Chrome extension
+
+```bash
+VITE_API_ORIGIN=https://<api> VITE_SUPABASE_URL=https://<project>.supabase.co \
+VITE_SUPABASE_ANON_KEY=<key> VITE_WEB_APP_URL=https://<web> make zip-ext
+```
+
+This writes `extension/autoagent-extension.zip` for the Chrome Web Store. To try it locally, load `extension/dist` as an unpacked extension.
+
+## 6. Evaluation workflow
+
+Add the repository secrets `DATABASE_URL`, `OPENAI_API_KEY` and `SUPABASE_URL`, then start the Eval workflow from the Actions tab.

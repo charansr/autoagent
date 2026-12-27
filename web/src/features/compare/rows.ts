@@ -1,4 +1,4 @@
-import { money, miles } from "@autoagent/shared/format";
+import { COST_LINES, money, miles } from "@autoagent/shared/format";
 import type { Schemas } from "@autoagent/shared/types";
 
 type Listing = Schemas["ListingResponse"];
@@ -8,14 +8,6 @@ export interface Row {
   cells: [string, string];
   better: 0 | 1 | null;
 }
-
-const COST_LINES = [
-  ["loan_payment", "Loan payment"],
-  ["fuel_cost", "Fuel"],
-  ["insurance_monthly", "Insurance"],
-  ["maintenance_monthly", "Maintenance"],
-  ["depreciation_monthly", "Value lost"],
-] as const;
 
 export function compareRows(a: Listing, b: Listing): Row[] {
   const row = (label: string, pick: (l: Listing) => number | null | undefined, show: (n: number) => string, higherWins: boolean): Row => {

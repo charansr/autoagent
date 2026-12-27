@@ -1,6 +1,6 @@
 // The product's signature: a used-car window sticker. Identity on top, the two scores each on a
 // banded gauge, then the monthly cost itemised line by line like an options list.
-import { money, miles } from "../format";
+import { COST_LINES, money, miles } from "../format";
 import { band, BAND_LABEL, BAND_TEXT } from "../scoreBand";
 import type { Schemas } from "../types";
 
@@ -12,14 +12,6 @@ interface Components {
   cost?: Partial<Record<(typeof COST_LINES)[number][0], number>>;
   inputs?: { vin_decoded?: boolean; comp_count?: number; nhtsa_available?: boolean };
 }
-
-const COST_LINES = [
-  ["loan_payment", "Loan payment"],
-  ["fuel_cost", "Fuel"],
-  ["insurance_monthly", "Insurance"],
-  ["maintenance_monthly", "Maintenance"],
-  ["depreciation_monthly", "Value lost"],
-] as const;
 
 /** 0-100 track split at the band boundaries, with a marker at the score. */
 function Gauge({ score }: { score: number }) {

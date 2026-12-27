@@ -31,3 +31,10 @@ def test_defaults():
 def test_env_overrides_models(monkeypatch):
     monkeypatch.setenv("LLM_MODEL_FULL", "some-bigger-model")
     assert make().LLM_MODEL_FULL == "some-bigger-model"
+
+
+def test_db_pool_defaults_match_asyncpg_and_can_shrink_for_a_pooler():
+    s = make()
+    assert (s.DB_POOL_MIN, s.DB_POOL_MAX, s.DB_STATEMENT_CACHE_SIZE) == (10, 10, 100)
+    s = make(DB_POOL_MIN=1, DB_POOL_MAX=3, DB_STATEMENT_CACHE_SIZE=0)
+    assert (s.DB_POOL_MIN, s.DB_POOL_MAX, s.DB_STATEMENT_CACHE_SIZE) == (1, 3, 0)

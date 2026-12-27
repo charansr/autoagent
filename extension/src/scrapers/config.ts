@@ -1,6 +1,5 @@
 // Per-site selectors live here so a site redesign is a config edit, not a code change.
-// Verified against real pages in Oct 2026; the PRD §15.1 guesses were wrong for Cars.com
-// (no h1.listing-title / .primary-price / data-qa hooks) and weak for Craigslist mileage.
+// Verified against live pages in October 2026.
 
 export interface SiteConfig {
   platform: "craigslist" | "cars_com";

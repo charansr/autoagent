@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 MPG_BASE = "https://www.fueleconomy.gov/ws/rest/vehicle"
 EIA_URL = "https://api.eia.gov/v2/petroleum/pri/gnd/data/"
-GAS_TTL = 7 * 86_400  # PRD: 7-day cache; the series is weekly
+GAS_TTL = 7 * 86_400  # the series is weekly
 MPG_TTL = 30 * 86_400
 
 # Used when fueleconomy.gov is unreachable.
@@ -73,7 +73,7 @@ class FuelClient:
     def __init__(self, eia_api_key: str | None, client: httpx.AsyncClient | None = None):
         self._key = eia_api_key
         self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(5.0))
-        # ponytail: per-process cache; move to Redis if several API replicas hammer these sites
+        # Per-process cache; move to Redis if several API replicas hammer these sites
         self._cache: dict[tuple, tuple[float, float]] = {}
         self._failed: dict[tuple, float] = {}  # negative cache: an outage costs one timeout
 
